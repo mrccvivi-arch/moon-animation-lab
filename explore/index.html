@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c7e8f7">
+  <link rel="icon" href="data:,">
+  <title>月 · 自由探索</title>
+</head>
+<body>
+  <main id="world" aria-label="月的自由探索场景">
+    <header class="toolbar">
+      <a href="../">‹ 返回动画实验室</a>
+      <div class="tools">
+        <button id="wind" type="button" aria-pressed="true">微风 · 开</button>
+        <button id="reset" type="button">重置镜头</button>
+      </div>
+    </header>
+    <p id="notice" role="status">月正在来到草地…</p>
+    <div id="joystick" aria-label="虚拟摇杆" hidden><span></span></div>
+    <button id="jump" type="button" hidden>跳跃</button>
+  </main>
+  <script type="module" src="/src/explore.js"></script>
+</body>
+</html>

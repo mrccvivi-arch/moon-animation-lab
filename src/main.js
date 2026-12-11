@@ -208,12 +208,16 @@ async function start() {
     renderer.render(scene, camera);
     frameId = requestAnimationFrame(frame);
   }
-  if (!document.hidden) frameId = requestAnimationFrame(frame);
-  document.addEventListener('visibilitychange', () => {
+  let active = true;
+  function resume() {
     cancelAnimationFrame(frameId);
     previous = undefined;
-    if (!document.hidden) frameId = requestAnimationFrame(frame);
-  });
+    if (active && !document.hidden) frameId = requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('pagehide', () => { active = false; resume(); });
+  window.addEventListener('pageshow', () => { active = true; resume(); });
+  resume();
 }
 
 start().catch(error => {

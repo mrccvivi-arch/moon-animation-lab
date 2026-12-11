@@ -1,6 +1,6 @@
 # 月 · 3D 角色动画实验室
 
-第二阶段。第一阶段上线版本保存在 Git 标签 `phase-1-stable`。独立的 Three.js 静态实验页，使用上传 GLB 的原始网格、贴图、骨骼和蒙皮权重。项目目录为 `moon-animation-lab/`。
+第三阶段。前两个上线版本保存在 Git 标签 `phase-1-stable` 和 `phase-2-stable`。独立的 Three.js 静态实验页，使用上传 GLB 的原始网格、贴图、骨骼和蒙皮权重。项目目录为 `moon-animation-lab/`。
 
 ## 本地运行与部署
 
@@ -22,17 +22,33 @@ npm run dev
 
 工作流使用 Node.js 22、`npm ci` 和 `npm run build`，上传 `dist/` 作为 Pages 构建产物。Vite 使用相对路径，页面、打包后的 Three.js 和 GLB 会在同一项目子路径下加载。三张贴图内嵌于 GLB。
 
+## 自由探索
+
+通过实验室右上角的「自由探索」进入，也可直接打开部署后的 [探索页](https://mrccvivi-arch.github.io/moon-animation-lab/explore/)。本地开发地址为 `http://localhost:3000/explore/`。
+
+- 在触屏上轻推摇杆行走，推远奔跑，松开减速。可点击右下角跳跃。键盘支持 WASD、方向键和空格。
+- 移动方向以镜头为参照。拖动画面转动相机，双指或滚轮缩放。点击「重置镜头」回到跟随视角。
+- 停止或慢走时点击头、耳朵或身体，分别触发好奇、单耳颤动或开心。摇杆、拖动与双指操作不会触发角色互动。
+- 「微风」控制草、花及角色受风的幅度。脚步、转向、减速和起落也会驱动耳朵。草地活动区半径约 12 个模型单位，边缘让角色沿草地轮廓转向。
+- 探索页仍使用原始蒙皮。脚步以程序化节奏匹配速度，急转或低帧率下可能有滑步。右侧脸缘和右后髋的原有交叉权重在歪头、急转、快跑或落地时仍可能拉动局部网格。
+
+回到已上线的第二阶段可执行 `git switch --detach phase-2-stable` 在本地查看。若需让线上 Pages 回退，可在当前 `main` 上 revert 第三阶段提交并推送，现有工作流会重新部署。
+
 ## 文件结构
 
 ```text
 moon-animation-lab/
 ├── .github/workflows/pages.yml    自动构建并部署 GitHub Pages
-├── index.html                    页面与中文控件
+├── index.html                    动画实验室与中文控件
+├── explore/index.html            自由探索
+├── vite.config.js                两个静态入口
 ├── package.json / package-lock.json
 ├── public/assets/moon_smart_rig.glb  上传模型的逐字节副本
 ├── src/
 │   ├── main.js                   加载、灯光、相机、控件和渲染循环
-│   ├── rig.js                    骨骼检查、程序化动作和脚底位置检查
+│   ├── rig.js                    共享骨骼动画和脚底位置检查
+│   ├── explore.js / explore.css  探索场景交互和布局
+│   ├── meadow.js                 草地、花、云和接地阴影
 │   └── style.css                 自适应布局与视觉样式
 └── dist/                        npm run build 的输出
 ```

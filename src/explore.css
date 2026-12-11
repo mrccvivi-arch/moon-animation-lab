@@ -1,0 +1,19 @@
+:root { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: #253d37; background: #c7e8f7; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+#world { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+.toolbar { position: absolute; z-index: 2; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; pointer-events: none; }
+.tools { display: flex; gap: 7px; }
+.toolbar a, button { min-height: 44px; border: 1px solid #ffffffba; border-radius: 24px; padding: 0 13px; background: #fffff2da; color: inherit; font-family: inherit; font-size: 13px; font-weight: 650; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.toolbar a { display: inline-flex; align-items: center; text-decoration: none; }
+button[aria-pressed=false] { background: #f2f7edb0; }
+button:focus-visible, a:focus-visible { outline: 3px solid #4f7664; outline-offset: 2px; }
+#notice { position: absolute; z-index: 1; inset: 38% 12px auto; text-align: center; }
+#joystick, #jump { position: absolute; z-index: 2; bottom: max(22px, calc(env(safe-area-inset-bottom) + 9px)); touch-action: none; }
+#joystick { left: max(22px, env(safe-area-inset-left)); width: clamp(92px, 14vw, 124px); aspect-ratio: 1; display: grid; place-items: center; border: 1px solid #fffce9c0; border-radius: 50%; background: #eff9df58; cursor: grab; }
+#joystick span { width: 43%; aspect-ratio: 1; border: 1px solid #fffff4c9; border-radius: 50%; background: #ffffedb5; box-shadow: 0 2px 10px #385f4030; pointer-events: none; }
+#jump { right: max(22px, env(safe-area-inset-right)); min-width: 68px; min-height: 62px; background: #ffffefb8; }
+#jump:active { background: #fffde7eb; }
