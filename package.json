@@ -1,0 +1,1 @@
+{"name":"moon-animation-lab","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"vite --host 0.0.0.0 --port 3000 --strictPort","build":"vite build --base ./","preview":"vite preview --host 0.0.0.0 --port 3000 --strictPort"},"dependencies":{"three":"0.181.2"},"devDependencies":{"vite":"7.3.1"}}

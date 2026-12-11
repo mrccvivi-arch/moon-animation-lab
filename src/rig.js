@@ -1,0 +1,218 @@
+import * as THREE from 'three';
+
+export const chains = {
+  head: ['010'],
+  body: ['000', '001'],
+  leftEar: ['019', '018', '017'],
+  rightEar: ['022', '021', '020'],
+  leftArm: ['016', '015', '014'],
+  rightArm: ['013', '012', '011'],
+  leftLeg: ['007', '006', '005'],
+  rightLeg: ['004', '003', '002'],
+  tail: ['009', '008'],
+};
+
+const turnAxes = {
+  pitch: new THREE.Vector3(1, 0, 0),
+  yaw: new THREE.Vector3(0, 1, 0),
+  roll: new THREE.Vector3(0, 0, 1),
+};
+
+function capture(bone) {
+  return { position: bone.position.clone(), quaternion: bone.quaternion.clone(), scale: bone.scale.clone() };
+}
+
+export function inspectRig(model, report) {
+  const meshes = [];
+  model.updateMatrixWorld(true);
+  model.traverse(node => { if (node.isSkinnedMesh) meshes.push(node); });
+  const bones = [...new Set(meshes.flatMap(mesh => mesh.skeleton.bones))];
+  const byName = new Map(bones.map(bone => [bone.name, bone]));
+  const rest = new Map(bones.map(bone => [bone, capture(bone)]));
+  const groups = Object.fromEntries(Object.entries(chains).map(([name, ids]) => [
+    name, ids.map(id => {
+      const bone = byName.get('Bone_' + id);
+      if (!bone) throw new Error('缺少骨骼 Bone_' + id);
+      return bone;
+    }),
+  ]));
+  const lines = [];
+  const format = vector => vector.toArray().map(value => value.toFixed(3)).join(', ');
+  const restWorld = new Map();
+  model.traverse(bone => {
+    if (!rest.has(bone)) return;
+    const quaternion = bone.getWorldQuaternion(new THREE.Quaternion());
+    restWorld.set(bone, quaternion);
+    const { position, quaternion: local, scale } = rest.get(bone);
+    lines.push(bone.name + ' ← ' + bone.parent.name
+      + '\n  P [' + format(position) + '] Q [' + format(local) + '] S [' + format(scale) + ']'
+      + '\n  局部轴 X/Y/Z 在模型坐标中\n  '
+      + Object.values(turnAxes).map(axis => '[' + format(axis.clone().applyQuaternion(quaternion)) + ']').join(' '));
+  });
+
+  const feet = [];
+  let total = 0;
+  let deviation = 0;
+  const vertex = new THREE.Vector3();
+  const box = new THREE.Box3();
+  for (const mesh of meshes) {
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    if (!skinIndex || !skinWeight) throw new Error('模型缺少蒙皮属性');
+    total += position.count;
+    const samples = [];
+    for (let i = 0; i < position.count; i++) {
+      mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+      box.expandByPoint(vertex);
+      if (vertex.y < 0.055) samples.push(i);
+      const sum = skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i);
+      deviation = Math.max(deviation, Math.abs(1 - sum));
+    }
+    feet.push({ mesh, samples });
+  }
+  const info = document.createElement('p');
+  info.textContent = meshes.length + ' 个 SkinnedMesh · ' + bones.length + ' 根骨骼 · '
+    + total.toLocaleString('zh-CN') + ' 个顶点。权重和最大偏差 ' + deviation.toExponential(2) + '。';
+  const tree = document.createElement('pre');
+  tree.textContent = lines.join('\n\n');
+  report.replaceChildren(info, tree);
+  return { bones, rest, groups, restWorld, feet, box };
+}
+
+export function createMotion(rig, lift) {
+  const { bones, rest, groups, restWorld, feet } = rig;
+  const delta = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  const vertex = new THREE.Vector3();
+  const springs = [groups.leftEar, groups.rightEar].map(chain => chain.map(bone => {
+    const inverse = restWorld.get(bone).clone().invert();
+    // The GLB's child joints lie along local +Y. Project two bend axes
+    // across that shaft to avoid twisting the imported curved silhouette.
+    const bend = reference => {
+      const direction = reference.clone().applyQuaternion(inverse);
+      direction.y = 0;
+      return direction.normalize();
+    };
+    return { bone, across: bend(turnAxes.roll), depth: bend(turnAxes.pitch), angle: 0, velocity: 0 };
+  }));
+
+  let from = new Map(bones.map(bone => [bone, capture(bone)]));
+  let blendTime = 0;
+  let time = 0;
+  let phaseTime = 0;
+  let mode = 'idle';
+  const originalLift = lift.position.y;
+  const inverseRestWorld = new Map([...restWorld].map(([bone, q]) => [bone, q.clone().invert()]));
+  let liftFrom = originalLift;
+
+  function rotate(bone, direction, angle) {
+    axis.copy(direction).applyQuaternion(inverseRestWorld.get(bone));
+    bone.quaternion.multiply(delta.setFromAxisAngle(axis, angle));
+  }
+
+  function switchMode(next) {
+    from = new Map(bones.map(bone => [bone, capture(bone)]));
+    liftFrom = lift.position.y;
+    blendTime = 0;
+    phaseTime = 0;
+    mode = next;
+  }
+
+  function update(dt, params, ear, testing) {
+    const step = dt * params.speed;
+    time += step;
+    phaseTime += step;
+    blendTime += dt;
+    const alpha = THREE.MathUtils.smoothstep(blendTime, 0, 0.42);
+    for (const [bone, pose] of rest) {
+      bone.position.copy(pose.position);
+      bone.quaternion.copy(pose.quaternion);
+      bone.scale.copy(pose.scale);
+    }
+
+    const running = mode === 'run';
+    const cycle = phaseTime * Math.PI * 2 * 2.55;
+    const gust = mode === 'wind'
+      ? THREE.MathUtils.smoothstep(phaseTime, 0, 0.7) * (1 - THREE.MathUtils.smoothstep(phaseTime, 3.0, 5.6)) * params.wind
+      : 0;
+
+    // Reference axes use the GLB's +Z face and +Y up, then convert each
+    // rotation into that joint's own bind-pose coordinate system.
+    const breath = Math.sin(time * 1.65);
+    const upAtHips = axis.copy(turnAxes.yaw).applyQuaternion(inverseRestWorld.get(groups.body[0]));
+    groups.body[1].position.addScaledVector(upAtHips, 0.0009 * breath);
+    rotate(groups.body[1], turnAxes.pitch, 0.007 * breath);
+    rotate(groups.head[0], turnAxes.yaw, running ? 0.008 * Math.sin(cycle) : 0.033 * Math.sin(time * 0.72) ** 5);
+    rotate(groups.head[0], turnAxes.pitch, running ? -0.011 * Math.cos(2 * cycle) : -0.004 * Math.sin(time * 1.65));
+
+    for (const [index, side] of ['left', 'right'].entries()) {
+      const sideSign = index === 0 ? 1 : -1;
+      const arm = groups[side + 'Arm'];
+      const leg = groups[side + 'Leg'];
+      rotate(arm[0], turnAxes.roll, -sideSign * 0.075);
+      rotate(arm[1], turnAxes.roll, -sideSign * 0.13);
+      if (running) {
+        const stride = cycle + index * Math.PI;
+        const swing = Math.sin(stride);
+        const raise = Math.max(0, Math.cos(stride));
+        rotate(arm[0], turnAxes.pitch, 0.10 * swing);
+        rotate(leg[0], turnAxes.pitch, -0.155 * swing);
+        rotate(leg[1], turnAxes.pitch, 0.11 * raise);
+        rotate(leg[2], turnAxes.pitch, 0.095 * swing - 0.065 * raise);
+        const parentInverse = inverseRestWorld.get(groups.body[0]);
+        leg[0].position.addScaledVector(axis.copy(turnAxes.yaw).applyQuaternion(parentInverse), 0.005 * raise);
+      }
+
+      const isTested = mode === 'ears' && testing && (ear === side || ear === 'both');
+      const flex = index === 0 ? [0.019, 0.097, 0.139] : [0.010, 0.091, 0.151];
+      springs[index].forEach((spring, joint) => {
+        const delay = joint * (0.10 + params.softness * 0.19);
+        let drive = 0.13 * Math.sin((time - delay) * (index === 0 ? 1.48 : 1.12) + index * 1.6);
+        if (isTested) drive += 0.85 * Math.sin((phaseTime - delay) * 2.75 + index * 0.9);
+        if (running) drive += 0.34 * Math.sin(2 * cycle - joint * 0.42 + index * 0.65);
+        drive += gust * (0.48 + 0.32 * Math.sin((phaseTime - delay) * 5 + index * 0.7)
+          + 0.13 * Math.sin((phaseTime - delay) * 8.2 - index * 1.2));
+        const goal = drive * flex[joint] * params.amplitude;
+        const frequency = 18 - 8 * params.softness - 1.25 * joint;
+        const damping = 1.05 - 0.38 * params.softness;
+        // Small substeps keep the lightweight spring stable at slow frame rates.
+        const count = Math.max(1, Math.ceil(step * 150));
+        const slice = step / count;
+        for (let i = 0; i < count; i++) {
+          spring.velocity += ((goal - spring.angle) * frequency ** 2
+            - 2 * frequency * damping * spring.velocity) * slice;
+          spring.angle += spring.velocity * slice;
+        }
+        spring.bone.quaternion.multiply(delta.setFromAxisAngle(spring.across, sideSign * spring.angle));
+        spring.bone.quaternion.multiply(delta.setFromAxisAngle(spring.depth, 0.48 * spring.angle));
+      });
+    }
+
+    const tailPulse = 0.033 * Math.sin(time * 1.5) ** 5 + gust * 0.10 * Math.sin(phaseTime * 4.5);
+    rotate(groups.tail[0], running ? turnAxes.pitch : turnAxes.yaw,
+      running ? 0.085 * Math.sin(2 * cycle - 0.55) : tailPulse);
+    rotate(groups.tail[1], turnAxes.yaw, 0.55 * tailPulse);
+
+    for (const [bone, pose] of from) {
+      bone.position.lerp(pose.position, 1 - alpha);
+      bone.quaternion.slerp(pose.quaternion, 1 - alpha);
+      bone.scale.lerp(pose.scale, 1 - alpha);
+    }
+
+    // Check the actual deformed sole vertices. The floor correction acts on
+    // the display group, preserving the GLB bind pose and the model proportions.
+    lift.position.y = originalLift;
+    lift.updateMatrixWorld(true);
+    let lowest = Infinity;
+    for (const { mesh, samples } of feet) {
+      for (const i of samples) {
+        mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+        lowest = Math.min(lowest, vertex.y);
+      }
+    }
+    const bounce = running ? 0.007 * Math.sin(cycle) ** 2 : 0;
+    const target = Math.max(0, -lowest) + bounce;
+    lift.position.y += Math.max(THREE.MathUtils.lerp(liftFrom - originalLift, target, alpha), -lowest);
+    lift.updateMatrixWorld(true);
+  }
+  return { switchMode, update };
+}
