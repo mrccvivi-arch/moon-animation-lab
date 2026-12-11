@@ -97,12 +97,14 @@ async function start() {
     select(viewButtons);
   });
 
-  scene.add(new THREE.HemisphereLight(0xfff5fc, 0xc2b0c9, 2.05));
+  scene.add(new THREE.HemisphereLight(0xfff6f1, 0xe5d4d1, 2.12));
   const key = new THREE.DirectionalLight(0xffeddf, 1.62);
   key.position.set(-2, 3, 4);
-  const rim = new THREE.DirectionalLight(0xe4d5ff, 0.65);
+  const rim = new THREE.DirectionalLight(0xf3e6ff, 0.72);
   rim.position.set(2.2, 2.4, -3);
-  scene.add(key, rim);
+  const fill = new THREE.DirectionalLight(0xfff4e7, 0.23);
+  fill.position.set(1, 0.1, 3);
+  scene.add(key, rim, fill);
 
   const platform = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.414, 0.026, 72),
     new THREE.MeshStandardMaterial({ color: 0xd4c5df, roughness: 0.98 }));
@@ -199,7 +201,9 @@ async function start() {
   function frame(timestamp) {
     const dt = previous === undefined ? 0 : Math.min((timestamp - previous) / 1000, 0.042);
     previous = timestamp;
-    if (!paused) motion.update(dt, params, ear, testing);
+    if (!paused && motion.update(dt, params, ear, testing)) {
+      select(modeButtons, modeButtons.find(button => button.dataset.mode === 'idle'));
+    }
     orbit.update(dt);
     renderer.render(scene, camera);
     frameId = requestAnimationFrame(frame);

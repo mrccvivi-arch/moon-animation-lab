@@ -78,6 +78,22 @@ export function inspectRig(model, report) {
   return { bones, rest, groups, restWorld, feet, box };
 }
 
+const ease = THREE.MathUtils.smoothstep;
+const envelope = (t, start, rise, fall, end) => ease(t, start, rise) * (1 - ease(t, fall, end));
+
+function hop(t, start, duration, height) {
+  const flight = THREE.MathUtils.clamp((t - start) / duration, 0, 1);
+  const air = 4 * flight * (1 - flight);
+  const landing = start + duration;
+  const cushion = envelope(t, landing, landing + 0.07, landing + 0.09, landing + 0.24);
+  return {
+    air,
+    height: height * air,
+    compression: envelope(t, start - 0.20, start - 0.06, start - 0.04, start) + 0.7 * cushion,
+    follow: envelope(t, start - 0.025, start + 0.085, start + 0.10, start + 0.24) - 0.8 * cushion,
+  };
+}
+
 export function createMotion(rig, lift) {
   const { bones, rest, groups, restWorld, feet } = rig;
   const delta = new THREE.Quaternion();
@@ -130,6 +146,12 @@ export function createMotion(rig, lift) {
     }
 
     const running = mode === 'run';
+    const relaxed = mode === 'relaxed';
+    const curious = mode === 'curious' ? envelope(phaseTime, 0.12, 0.85, 1.47, 2.25) : 0;
+    const hops = mode === 'happy' ? [hop(phaseTime, 0.42, 0.34, 0.032), hop(phaseTime, 1.04, 0.39, 0.039)] : [];
+    const air = hops.reduce((sum, jump) => sum + jump.air, 0);
+    const compression = hops.reduce((sum, jump) => sum + jump.compression, 0);
+    const jumpFollow = hops.reduce((sum, jump) => sum + jump.follow, 0);
     const cycle = phaseTime * Math.PI * 2 * 2.55;
     const gust = mode === 'wind'
       ? THREE.MathUtils.smoothstep(phaseTime, 0, 0.7) * (1 - THREE.MathUtils.smoothstep(phaseTime, 3.0, 5.6)) * params.wind
@@ -137,25 +159,34 @@ export function createMotion(rig, lift) {
 
     // Reference axes use the GLB's +Z face and +Y up, then convert each
     // rotation into that joint's own bind-pose coordinate system.
-    const breath = Math.sin(time * 1.65);
+    const breath = Math.sin(time * (relaxed ? 1.15 : 1.65));
     const upAtHips = axis.copy(turnAxes.yaw).applyQuaternion(inverseRestWorld.get(groups.body[0]));
-    groups.body[1].position.addScaledVector(upAtHips, 0.0009 * breath);
-    rotate(groups.body[1], turnAxes.pitch, 0.007 * breath);
-    rotate(groups.head[0], turnAxes.yaw, running ? 0.008 * Math.sin(cycle) : 0.033 * Math.sin(time * 0.72) ** 5);
+    groups.body[1].position.addScaledVector(upAtHips, 0.0009 * breath - 0.0032 * compression);
+    rotate(groups.body[1], turnAxes.pitch, 0.007 * breath + 0.055 * curious + 0.04 * compression);
+    rotate(groups.head[0], turnAxes.yaw, running ? 0.008 * Math.sin(cycle) : (relaxed ? 0.008 : 0.028) * Math.sin(time * 0.72) ** 5);
     rotate(groups.head[0], turnAxes.pitch, running ? -0.011 * Math.cos(2 * cycle) : -0.004 * Math.sin(time * 1.65));
+
+    rotate(groups.head[0], turnAxes.roll, -0.09 * curious + (relaxed ? 0.024 : 0));
+    rotate(groups.head[0], turnAxes.pitch, -0.038 * curious + (relaxed ? 0.022 : 0));
 
     for (const [index, side] of ['left', 'right'].entries()) {
       const sideSign = index === 0 ? 1 : -1;
       const arm = groups[side + 'Arm'];
       const leg = groups[side + 'Leg'];
-      rotate(arm[0], turnAxes.roll, -sideSign * 0.075);
-      rotate(arm[1], turnAxes.roll, -sideSign * 0.13);
+      rotate(arm[0], turnAxes.roll, sideSign * (-0.075 + 0.082 * air));
+      rotate(arm[1], turnAxes.roll, -sideSign * (relaxed ? 0.16 : 0.13));
+      if (air > 0 || compression > 0) {
+        rotate(leg[0], turnAxes.pitch, -0.08 * air);
+        rotate(leg[1], turnAxes.pitch, 0.16 * air + 0.04 * compression);
+        rotate(leg[2], turnAxes.pitch, -0.065 * air);
+        leg[0].position.addScaledVector(axis.copy(turnAxes.yaw).applyQuaternion(inverseRestWorld.get(groups.body[0])), 0.003 * air);
+      }
       if (running) {
         const stride = cycle + index * Math.PI;
         const swing = Math.sin(stride);
         const raise = Math.max(0, Math.cos(stride));
-        rotate(arm[0], turnAxes.pitch, 0.10 * swing);
-        rotate(leg[0], turnAxes.pitch, -0.155 * swing);
+        rotate(arm[0], turnAxes.pitch, 0.042 * swing);
+        rotate(leg[0], turnAxes.pitch, -0.143 * swing);
         rotate(leg[1], turnAxes.pitch, 0.11 * raise);
         rotate(leg[2], turnAxes.pitch, 0.095 * swing - 0.065 * raise);
         const parentInverse = inverseRestWorld.get(groups.body[0]);
@@ -163,17 +194,27 @@ export function createMotion(rig, lift) {
       }
 
       const isTested = mode === 'ears' && testing && (ear === side || ear === 'both');
-      const flex = index === 0 ? [0.019, 0.097, 0.139] : [0.010, 0.091, 0.151];
+      const flex = index === 0 ? [0.010, 0.108, 0.125] : [0.006, 0.102, 0.134];
       springs[index].forEach((spring, joint) => {
-        const delay = joint * (0.10 + params.softness * 0.19);
-        let drive = 0.13 * Math.sin((time - delay) * (index === 0 ? 1.48 : 1.12) + index * 1.6);
-        if (isTested) drive += 0.85 * Math.sin((phaseTime - delay) * 2.75 + index * 0.9);
-        if (running) drive += 0.34 * Math.sin(2 * cycle - joint * 0.42 + index * 0.65);
-        drive += gust * (0.48 + 0.32 * Math.sin((phaseTime - delay) * 5 + index * 0.7)
-          + 0.13 * Math.sin((phaseTime - delay) * 8.2 - index * 1.2));
+        const delay = joint * (0.06 + params.softness * 0.13);
+        const t = time - delay;
+        let drive = mode === 'wind' ? 0 : 0.09 * Math.sin(t * (index === 0 ? 1.43 : 1.04) + 0.7 * Math.sin(t * 0.49 + index));
+        if (relaxed) drive = -0.12 + (joint === 2 ? 0.12 * Math.sin(t * 7) * Math.max(0, Math.sin(t * 0.47 + index)) ** 18 : 0);
+        if (isTested) {
+          const pulse = (phaseTime - delay) * (index === 0 ? 2.48 : 1.96);
+          drive += 0.65 * Math.sin(pulse + 0.58 * Math.sin(pulse * 0.43 + index)) + 0.16 * Math.sin(pulse * 1.63);
+        }
+        if (running) drive += 0.28 * Math.sin(2 * cycle - 0.33 * joint + index * 0.42);
+        if (mode === 'curious') {
+          const response = phaseTime - delay - index * 0.23;
+          drive += 0.57 * envelope(response, 0.08, 0.49, 0.77, 1.57);
+        }
+        drive += 0.80 * jumpFollow;
+        drive += gust * (0.42 + 0.32 * Math.sin((phaseTime - delay) * (index === 0 ? 4.3 : 3.45) + index * 0.7)
+          + 0.16 * Math.sin((phaseTime - delay) * 7.7 - index * 1.2));
         const goal = drive * flex[joint] * params.amplitude;
-        const frequency = 18 - 8 * params.softness - 1.25 * joint;
-        const damping = 1.05 - 0.38 * params.softness;
+        const frequency = (joint === 0 ? 21 : joint === 1 ? 16 : 12) - 5 * params.softness;
+        const damping = joint === 0 ? 1 : 0.87 - 0.27 * params.softness - 0.09 * (joint - 1);
         // Small substeps keep the lightweight spring stable at slow frame rates.
         const count = Math.max(1, Math.ceil(step * 150));
         const slice = step / count;
@@ -187,7 +228,7 @@ export function createMotion(rig, lift) {
       });
     }
 
-    const tailPulse = 0.033 * Math.sin(time * 1.5) ** 5 + gust * 0.10 * Math.sin(phaseTime * 4.5);
+    const tailPulse = 0.036 * jumpFollow + 0.033 * Math.sin(time * 1.5) ** 5 + gust * 0.10 * Math.sin(phaseTime * 4.5);
     rotate(groups.tail[0], running ? turnAxes.pitch : turnAxes.yaw,
       running ? 0.085 * Math.sin(2 * cycle - 0.55) : tailPulse);
     rotate(groups.tail[1], turnAxes.yaw, 0.55 * tailPulse);
@@ -209,10 +250,15 @@ export function createMotion(rig, lift) {
         lowest = Math.min(lowest, vertex.y);
       }
     }
-    const bounce = running ? 0.007 * Math.sin(cycle) ** 2 : 0;
+    const bounce = running ? 0.010 * Math.sin(cycle) ** 2 : hops.reduce((sum, jump) => sum + jump.height, 0);
     const target = Math.max(0, -lowest) + bounce;
     lift.position.y += Math.max(THREE.MathUtils.lerp(liftFrom - originalLift, target, alpha), -lowest);
     lift.updateMatrixWorld(true);
+    if ((mode === 'curious' && phaseTime >= 2.55) || (mode === 'happy' && phaseTime >= 1.79)) {
+      switchMode('idle');
+      return true;
+    }
+    return false;
   }
   return { switchMode, update };
 }
