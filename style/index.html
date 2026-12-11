@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4f3">
+  <link rel="icon" href="data:,">
+  <title>月 · 表情与造型</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="identity"><span class="moon" aria-hidden="true">☾</span><div><strong>月</strong><span>角色工作室</span></div></div>
+      <a class="explore-link" href="../">‹ 返回动画实验室</a>
+    </header>
+    <div class="layout">
+      <section class="viewer styling-viewer" aria-label="造型预览">
+        <div id="stage" class="stage portrait-stage">
+          <div class="loading" id="status" role="status">正在加载月的模型…</div>
+          <div class="stage-bottom"><div class="views" role="group" aria-label="镜头">
+            <button id="front" type="button">正面</button>
+            <button id="reset" type="button">重置视角</button>
+          </div></div>
+        </div>
+        <footer class="viewer-footer">拖动旋转 · 滚轮或双指缩放</footer>
+      </section>
+      <aside class="panel">
+        <h1>表情与造型</h1>
+        <form id="styling">
+          <fieldset id="choices" disabled>
+            <div class="section">
+              <h2>表情</h2>
+              <div class="style-options">
+                <button type="button" aria-pressed="true">自然</button>
+                <button type="button" disabled>开心</button>
+                <button type="button" disabled>放松</button>
+                <label class="style-toggle"><input type="checkbox" disabled> 自动眨眼</label>
+              </div>
+              <p class="face-note">眼部与脸部共用网格，闭眼会保留眼球凸起。本模型仅测试自然表情。</p>
+            </div>
+            <div class="section">
+              <h2>额头</h2>
+              <div class="motions style-options">
+                <button type="button" data-group="mark" data-value="none">无月牙</button>
+                <button type="button" data-group="mark" data-value="soft">淡色月牙</button>
+                <button type="button" data-group="mark" data-value="glow">微光月牙</button>
+              </div>
+              <div class="sliders">
+                <label><span>月牙大小 <output id="size-output"></output></span><input id="size" type="range" min="8" max="12" step="0.5" value="10"></label>
+                <label><span>发光强度 <output id="glow-output"></output></span><input id="glow" type="range" min="0" max="100" value="42"></label>
+              </div>
+            </div>
+            <div class="section">
+              <h2>樱花</h2>
+              <div class="motions style-options">
+                <button type="button" data-group="flower" data-value="none">无樱花</button>
+                <button type="button" data-group="flower" data-value="left">左耳樱花</button>
+                <button type="button" data-group="flower" data-value="right">右耳樱花</button>
+              </div>
+            </div>
+            <div class="section">
+              <h2>环境</h2>
+              <div class="motions style-options">
+                <button type="button" data-group="light" data-value="day">白天</button>
+                <button type="button" data-group="light" data-value="night">夜晚</button>
+              </div>
+              <label class="style-toggle"><input id="breeze" type="checkbox"> 微风</label>
+            </div>
+            <div class="actions">
+              <button id="pause" type="button" aria-pressed="false">暂停动作</button>
+              <button id="defaults" type="button">恢复默认造型</button>
+            </div>
+          </fieldset>
+        </form>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="/src/styling.js"></script>
+</body>
+</html>

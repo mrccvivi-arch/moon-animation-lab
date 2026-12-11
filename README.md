@@ -1,6 +1,6 @@
 # 月 · 3D 角色动画实验室
 
-第三阶段。前两个上线版本保存在 Git 标签 `phase-1-stable` 和 `phase-2-stable`。独立的 Three.js 静态实验页，使用上传 GLB 的原始网格、贴图、骨骼和蒙皮权重。项目目录为 `moon-animation-lab/`。
+第四阶段。前三个上线版本保存在 Git 标签 `phase-1-stable`、`phase-2-stable` 和 `phase-3-stable`。独立的 Three.js 静态实验页，使用上传 GLB 的原始网格、贴图、骨骼和蒙皮权重。项目目录为 `moon-animation-lab/`。
 
 ## 本地运行与部署
 
@@ -34,6 +34,17 @@ npm run dev
 
 回到已上线的第二阶段可执行 `git switch --detach phase-2-stable` 在本地查看。若需让线上 Pages 回退，可在当前 `main` 上 revert 第三阶段提交并推送，现有工作流会重新部署。
 
+## 表情与造型
+
+从实验室右上角进入 [表情与造型](https://mrccvivi-arch.github.io/moon-animation-lab/style/)，本地开发路径为 `/style/`。默认以 30° 斜前方近景显示自然面部、无月牙、无樱花与白天光照。可切换正面或旋转缩放。角色只播放轻微呼吸和耳摆。
+
+- **表情限制**：GLB 有一个蒙皮网格、一个 PBR 材质、一个 UV 集和三张内嵌贴图。按位置合并 UV 接缝的重复顶点后，拓扑只有一个连通分量；没有独立眼、嘴或眼睑网格，也没有 Morph Targets。底色贴图标记的黑色眼区有约 0.01 模型单位的实体凸起，单独换贴图仍会保留轮廓。本阶段保留自然表情，眨眼、开心闭眼和放松闭眼在造型页停用。
+- **月牙**：通过原始网格射线采样，在额头上放置紧贴皮肤的独立曲面印记。沿蒙皮后的三角面更新，大小从脸宽约 8% 到 12%，微光使用局部材质自发光。
+- **樱花**：五片浅粉花瓣和小花心。左右耳均有跟随耳根骨骼和蒙皮表面的附着点。
+- **光照**：日间暖色补光，夜间淡蓝紫环境光配合暖色面光。微光模式在夜间更明显。各选项可实时组合，支持暂停与恢复默认造型。
+
+第三阶段回退标签为 `phase-3-stable`。本地可执行 `git switch --detach phase-3-stable`。线上回退可在独立仓库的 `main` 撤销第四阶段提交并推送，现有 Pages 工作流会重新部署。
+
 ## 文件结构
 
 ```text
@@ -41,7 +52,8 @@ moon-animation-lab/
 ├── .github/workflows/pages.yml    自动构建并部署 GitHub Pages
 ├── index.html                    动画实验室与中文控件
 ├── explore/index.html            自由探索
-├── vite.config.js                两个静态入口
+├── style/index.html              表情与造型
+├── vite.config.js                三个静态入口
 ├── package.json / package-lock.json
 ├── public/assets/moon_smart_rig.glb  上传模型的逐字节副本
 ├── src/

@@ -81,3 +81,8 @@ button:hover:enabled { filter: brightness(.96); }
 
 .explore-link { color: var(--accent); background: #eee6f4; border: 1px solid #d9cce3; border-radius: 12px; padding: 12px 15px; font-size: 13px; text-decoration: none; }
 .explore-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lab-links { display: flex; justify-content: flex-end; gap: 6px; }
+.lab-links .explore-link { padding-inline: clamp(6px, 1.5vw, 15px); white-space: nowrap; }
+@media (max-width: 440px) {
+  .masthead .identity div span { display: none; }
+}
