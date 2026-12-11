@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f4f3">
   <link rel="icon" href="data:,">
-  <title>月 · 表情与造型</title>
+  <title>月 · 陪伴模式预览</title>
 </head>
 <body>
   <main class="shell">
@@ -22,21 +22,21 @@
             <button id="reset" type="button">重置视角</button>
           </div></div>
         </div>
-        <footer class="viewer-footer">拖动旋转 · 滚轮或双指缩放</footer>
+        <footer class="viewer-footer">轻触头或耳朵 · 拖动旋转 · 双指或滚轮缩放</footer>
       </section>
       <aside class="panel">
-        <h1>表情与造型</h1>
+        <h1>陪伴模式预览</h1>
         <form id="styling">
           <fieldset id="choices" disabled>
             <div class="section">
-              <h2>表情</h2>
-              <div class="style-options">
-                <button type="button" aria-pressed="true">自然</button>
-                <button type="button" disabled>开心</button>
-                <button type="button" disabled>放松</button>
-                <label class="style-toggle"><input type="checkbox" disabled> 自动眨眼</label>
+              <h2>微动作</h2>
+              <div class="motions style-options">
+                <button type="button" data-group="motion" data-value="idle">安静发呆</button>
+                <button type="button" data-group="motion" data-value="curious">好奇</button>
+                <button type="button" data-group="motion" data-value="happy">开心</button>
+                <button type="button" data-group="motion" data-value="breeze">享受微风</button>
               </div>
-              <p class="face-note">眼部与脸部共用网格，闭眼会保留眼球凸起。本模型仅测试自然表情。</p>
+              <label class="style-toggle"><input id="automatic" type="checkbox"> 自动微动作</label>
             </div>
             <div class="section">
               <h2>额头</h2>
@@ -47,6 +47,8 @@
               </div>
               <div class="sliders">
                 <label><span>月牙大小 <output id="size-output"></output></span><input id="size" type="range" min="8" max="12" step="0.5" value="10"></label>
+                <label><span>月牙左右 <output id="mark-x-output"></output></span><input id="mark-x" type="range" min="-4" max="4" value="0"></label>
+                <label><span>月牙高低 <output id="mark-y-output"></output></span><input id="mark-y" type="range" min="-7" max="7" value="0"></label>
                 <label><span>发光强度 <output id="glow-output"></output></span><input id="glow" type="range" min="0" max="100" value="42"></label>
               </div>
             </div>
@@ -57,6 +59,10 @@
                 <button type="button" data-group="flower" data-value="left">左耳樱花</button>
                 <button type="button" data-group="flower" data-value="right">右耳樱花</button>
               </div>
+              <div class="sliders">
+                <label><span>樱花大小 <output id="flower-size-output"></output></span><input id="flower-size" type="range" min="70" max="106" value="100"></label>
+                <label><span>樱花高低 <output id="flower-y-output"></output></span><input id="flower-y" type="range" min="-4" max="4" value="0"></label>
+              </div>
             </div>
             <div class="section">
               <h2>环境</h2>
@@ -65,10 +71,11 @@
                 <button type="button" data-group="light" data-value="night">夜晚</button>
               </div>
               <label class="style-toggle"><input id="breeze" type="checkbox"> 微风</label>
+              <label class="style-toggle"><input id="petals" type="checkbox"> 飘落花瓣</label>
             </div>
             <div class="actions">
               <button id="pause" type="button" aria-pressed="false">暂停动作</button>
-              <button id="defaults" type="button">恢复默认造型</button>
+              <button id="defaults" type="button">恢复原始造型</button>
             </div>
           </fieldset>
         </form>

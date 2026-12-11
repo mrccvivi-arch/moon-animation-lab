@@ -146,6 +146,7 @@ export function createMotion(rig, lift) {
       bone.scale.copy(pose.scale);
     }
 
+    const portrait = travel?.portrait;
     const running = mode === 'run';
     const gait = travel?.gait ?? 0;
     const pace = travel?.pace ?? 0;
@@ -168,10 +169,14 @@ export function createMotion(rig, lift) {
     const upAtHips = axis.copy(turnAxes.yaw).applyQuaternion(inverseRestWorld.get(groups.body[0]));
     groups.body[1].position.addScaledVector(upAtHips, 0.0009 * breath - 0.0032 * compression);
     rotate(groups.body[1], turnAxes.pitch, 0.007 * breath + 0.055 * curious + 0.04 * compression);
-    rotate(groups.head[0], turnAxes.yaw, running ? 0.008 * Math.sin(cycle) : (relaxed ? 0.008 : 0.028) * Math.sin(time * 0.72) ** 5);
-    rotate(groups.head[0], turnAxes.pitch, running ? -0.011 * Math.cos(2 * cycle) : -0.004 * Math.sin(time * 1.65));
+    if (!portrait) rotate(groups.head[0], turnAxes.yaw, running ? 0.008 * Math.sin(cycle) : (relaxed ? 0.008 : 0.028) * Math.sin(time * 0.72) ** 5);
+    if (!portrait) rotate(groups.head[0], turnAxes.pitch, running ? -0.011 * Math.cos(2 * cycle) : -0.004 * Math.sin(time * 1.65));
 
-    if (travel) {
+    if (portrait) {
+      rotate(groups.head[0], turnAxes.roll, portrait.roll);
+      rotate(groups.head[0], turnAxes.pitch, portrait.pitch);
+    }
+    if (travel && !portrait) {
       rotate(groups.body[1], turnAxes.roll, 0.023 * gait * Math.sin(cycle) - 0.040 * turn);
       rotate(groups.body[1], turnAxes.pitch, 0.055 * pace - 0.022 * force);
       rotate(groups.head[0], turnAxes.pitch, -0.025 * pace - 0.015 * force);
@@ -212,6 +217,7 @@ export function createMotion(rig, lift) {
         const delay = joint * (0.06 + params.softness * 0.13);
         const t = time - delay;
         let drive = mode === 'wind' ? 0 : 0.09 * Math.sin(t * (index === 0 ? 1.43 : 1.04) + 0.7 * Math.sin(t * 0.49 + index));
+        if (portrait) drive = (index === 0 ? portrait.left : portrait.right) * (joint === 0 ? 0.12 : joint === 1 ? 0.49 : 1);
         if (relaxed) drive = -0.12 + (joint === 2 ? 0.12 * Math.sin(t * 7) * Math.max(0, Math.sin(t * 0.47 + index)) ** 18 : 0);
         if (isTested) {
           const pulse = (phaseTime - delay) * (index === 0 ? 2.48 : 1.96);
@@ -223,7 +229,7 @@ export function createMotion(rig, lift) {
           drive += 0.57 * envelope(response, 0.08, 0.49, 0.77, 1.57);
         }
         drive += 0.80 * jumpFollow;
-        drive += gust * (0.42 + 0.32 * Math.sin((phaseTime - delay) * (index === 0 ? 4.3 : 3.45) + index * 0.7)
+        drive += (portrait ? gust * (joint === 0 ? 0.14 : 0.70) : gust) * (0.42 + 0.32 * Math.sin((phaseTime - delay) * (index === 0 ? 4.3 : 3.45) + index * 0.7)
           + 0.16 * Math.sin((phaseTime - delay) * 7.7 - index * 1.2));
         if (travel) {
           const touch = travel.touchedEar === side ? travel.earPulse : 0;
@@ -255,9 +261,9 @@ export function createMotion(rig, lift) {
     }
 
     const tailPulse = 0.045 * gait * Math.sin(2 * cycle - 0.55) + 0.036 * jumpFollow + 0.033 * Math.sin(time * 1.5) ** 5 + gust * 0.10 * Math.sin(phaseTime * 4.5);
-    rotate(groups.tail[0], running ? turnAxes.pitch : turnAxes.yaw,
+    if (!portrait) rotate(groups.tail[0], running ? turnAxes.pitch : turnAxes.yaw,
       running ? 0.085 * Math.sin(2 * cycle - 0.55) : tailPulse);
-    rotate(groups.tail[1], turnAxes.yaw, 0.55 * tailPulse);
+    if (!portrait) rotate(groups.tail[1], turnAxes.yaw, 0.55 * tailPulse);
 
     for (const [bone, pose] of from) {
       bone.position.lerp(pose.position, 1 - alpha);

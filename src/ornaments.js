@@ -69,9 +69,10 @@ export function createOrnaments(scene, model, rig) {
     point.addScaledVector(normal, offset);
   }
 
-  const size = 0.050;
+  const width = 0.062;
+  const height = 0.070;
   const resolution = 12;
-  const geometry = new THREE.PlaneGeometry(size, size, resolution, resolution);
+  const geometry = new THREE.PlaneGeometry(width, height, resolution, resolution);
   const positions = geometry.attributes.position;
   const surfacePoints = Array.from({ length: positions.count }, (_, i) =>
     trace(0.063 + positions.getX(i), 0.385 + positions.getY(i)));
@@ -85,13 +86,14 @@ export function createOrnaments(scene, model, rig) {
   mark.renderOrder = 2;
   scene.add(mark);
 
+  const sampleFlower = (x, y) => Array.from({ length: 9 }, (_, i) => trace(x, y + (i - 4) * 0.001));
   const flowers = [
-    { key: 'left', sample: trace(0.101, 0.452), bone: rig.groups.leftEar[0], object: blossom() },
-    { key: 'right', sample: trace(-0.048, 0.428), bone: rig.groups.rightEar[0], object: blossom() },
+    { key: 'left', samples: sampleFlower(0.101, 0.452), bone: rig.groups.leftEar[0], object: blossom() },
+    { key: 'right', samples: sampleFlower(-0.048, 0.428), bone: rig.groups.rightEar[0], object: blossom() },
   ];
   const rotation = new THREE.Quaternion();
-  for (const { sample, bone, object } of flowers) {
-    pose(sample, 0);
+  for (const { samples, bone, object } of flowers) {
+    pose(samples[4], 0);
     object.quaternion.setFromUnitVectors(front, normal);
     object.quaternion.premultiply(bone.getWorldQuaternion(rotation).invert());
     bone.add(object);
@@ -100,10 +102,12 @@ export function createOrnaments(scene, model, rig) {
   return function update(state) {
     mark.visible = state.mark !== 'none';
     if (mark.visible) {
-      ink.repeat.setScalar(10 / state.size);
-      ink.offset.setScalar((1 - ink.repeat.x) / 2);
+      const span = 0.005 * state.size;
+      ink.repeat.set(width / span, height / span);
+      ink.offset.set((1 - ink.repeat.x) / 2 - state['mark-x'] * 0.001 / span,
+        (1 - ink.repeat.y) / 2 - state['mark-y'] * 0.001 / span);
       material.emissiveIntensity = state.mark === 'glow' ?
-        (state.light === 'night' ? 0.85 : 0.08) * state.glow / 100 : 0;
+        (state.light === 'night' ? 0.64 : 0.045) * state.glow / 100 : 0;
       for (let i = 0; i < surfacePoints.length; i++) {
         pose(surfacePoints[i], 0.00072);
         positions.setXYZ(i, point.x, point.y, point.z);
@@ -111,10 +115,14 @@ export function createOrnaments(scene, model, rig) {
       positions.needsUpdate = true;
       geometry.computeVertexNormals();
     }
-    for (const { key, sample, bone, object } of flowers) {
+    for (const { key, samples, bone, object } of flowers) {
       object.visible = state.flower === key;
       if (object.visible) {
-        pose(sample, 0.0012);
+        const scale = state['flower-size'] / 100;
+        object.scale.setScalar(scale);
+        pose(samples[state['flower-y'] + 4], 0.00115 * scale);
+        object.quaternion.setFromUnitVectors(front, normal);
+        object.quaternion.premultiply(bone.getWorldQuaternion(rotation).invert());
         object.position.copy(bone.worldToLocal(point));
       }
     }
