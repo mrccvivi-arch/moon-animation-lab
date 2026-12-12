@@ -135,8 +135,8 @@ export function bindSpringWardrobe(canvas, camera, mesh, solids, canInteract = (
     const blockers = solids.flatMap(solid => solid.visible && solid.isGroup ? solid.children : solid.visible ? [solid] : []);
     const blockage = moon && ray.intersectObjects(blockers, false)[0];
     if (moon && (!blockage || moon.distance < blockage.distance)) {
-      offer();
-      onMoonTap(moon);
+      if (onMoonTap(moon) !== false) offer();
+      else close();
     } else close();
   }, listen);
   for (const type of ['pointercancel', 'lostpointercapture']) {

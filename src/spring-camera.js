@@ -24,6 +24,8 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   orbit.saveState();
 
   const previous = home.clone();
+  const followAnchor = new THREE.Vector3();
+  const shift = new THREE.Vector3();
   const proposed = new THREE.Vector3();
   const delta = new THREE.Vector3();
   const contact = new THREE.Vector3();
@@ -34,7 +36,14 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   let gesture = false;
   orbit.addEventListener('start', () => { gesture = true; });
 
-  function update(dt) {
+  function update(dt, starPosition) {
+    if (starPosition) {
+      shift.subVectors(starPosition, followAnchor).multiplyScalar(1 - Math.exp(-dt * 5.5));
+      followAnchor.add(shift);
+      camera.position.add(shift);
+      orbit.target.add(shift);
+      orbit.cursor.copy(followAnchor);
+    }
     orbit.update(dt);
     proposed.copy(camera.position);
     proposed.y = Math.max(floor, proposed.y);
@@ -65,10 +74,23 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
     // Flush pending drag damping before restoring the saved view.
     orbit.enableDamping = false;
     orbit.update();
+    orbit.cursor.copy(focus);
     orbit.reset();
     orbit.enableDamping = true;
     previous.copy(home);
     gesture = false;
+  }
+
+  function startFollowing(position) {
+    orbit.enableDamping = false;
+    orbit.update();
+    followAnchor.copy(position);
+    orbit.cursor.copy(position);
+    orbit.target.set(position.x - .33, position.y + .26, position.z - 1.04);
+    camera.position.set(position.x + .30, position.y + 2.0, position.z + 3.65);
+    orbit.update();
+    orbit.enableDamping = true;
+    previous.copy(camera.position);
   }
 
   function focusMoon() {
@@ -102,7 +124,7 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   }
 
   return {
-    update, reset, suspend, focusMoon,
+    update, reset, suspend, focusMoon, startFollowing,
     resume() { orbit.enabled = true; },
     dispose: () => orbit.dispose(),
   };

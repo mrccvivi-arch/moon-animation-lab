@@ -289,6 +289,7 @@ export function createLandscape(scene) {
   }
   return {
     gardenHeight,
+    starObstacles: [cliff, shoreRocks, seat, ...trees],
     sway(time, wind, gust) { canopyWind.value.set(time, wind ? .22 + gust * .78 : 0); },
     water: springWater(root, poolGeometry(), fall, pool),
     waterfall: new THREE.Vector3(fall.x, fall.height * .5, fall.z),

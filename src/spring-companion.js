@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 const lines = {
   welcome: ['你来啦。', '被你发现啦。', '我刚才在看花。', '今天的风很温柔。', '要在这里待一会儿吗？', '这里很适合发呆。'],
+  approach: ['你来啦。', '原来是你呀。', '今天也来陪我了吗？', '你身上有一点星光呢。', '要在这里待一会儿吗？'],
   head: ['嗯？', '你的手好暖。', '今天也见面啦。', '再待一会儿吧。'],
   ear: ['你喜欢我的耳朵吗？', '有一点痒。', '我的耳朵听见你啦。', '今天可以摸。'],
   body: ['我在呢。', '你想和我说什么吗？', '我喜欢这里。', '你今天过得怎么样？', '不说话也没关系。', '我们可以一起发呆。'],
@@ -14,7 +15,7 @@ const choose = values => values[Math.floor(Math.random() * values.length)];
 const smooth = THREE.MathUtils.smoothstep;
 const idleMoves = ['left', 'right', 'body', 'falls', 'flower', 'player', 'rest'];
 
-export function createSpringCompanion(canvas, camera, model, rig, bounds, waterfall) {
+export function createSpringCompanion(canvas, camera, model, rig, bounds, waterfall, nearbyStar) {
   const panel = document.getElementById('moon-interaction-test');
   const automatic = document.getElementById('moon-auto-motion');
   const chatter = document.getElementById('moon-auto-speech');
@@ -42,7 +43,9 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
   let line;
   let pending;
   let quietUntil = 0;
-  let welcomeAt = 1.55;
+  let welcomeAt = Infinity;
+  let greeting = 'welcome';
+  const greeted = new Set();
   let nextMove = wait(8, 20);
   let nextSpeech = wait(35, 75);
   let nextTouch = 0;
@@ -76,8 +79,19 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
   }
 
   function play(kind) {
-    const yaw = kind === 'falls' ? face(waterfall) : (kind === 'player' || kind === 'welcome') ? face(camera.position) : 0;
+    const target = kind === 'falls' ? waterfall
+      : kind === 'approach' || kind === 'star' ? nearbyStar()
+        : kind === 'player' || kind === 'welcome' ? nearbyStar() ?? camera.position : undefined;
+    const yaw = target ? face(target) : 0;
     action = { kind, since: time, yaw, side: Math.random() < .5 ? -1 : 1 };
+  }
+
+  function greet(kind) {
+    if (greeted.has(kind) || (kind === 'welcome' && greeted.has('approach'))) return;
+    greeted.add(kind);
+    greeting = kind;
+    play(kind);
+    welcomeAt = time + (kind === 'approach' ? .72 : 1.55);
   }
 
   function touch(kind, test = false) {
@@ -127,6 +141,7 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
     if (!kind) return;
     if (kind === 'welcome') {
       play(kind);
+      greeting = 'welcome';
       welcomeAt = time + 1.55;
       pending = undefined;
     } else touch(kind, true);
@@ -144,7 +159,6 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
   }
   canvas.addEventListener('wheel', activity, { ...options, passive: true });
   panel.disabled = false;
-  play('welcome');
 
   function update(elapsed, dt, available) {
     if (!available) {
@@ -154,13 +168,13 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
     }
     time += Math.min(elapsed, 1);
     if (line && time >= line.until) {
-      if (line.kind === 'welcome') guidePending = !touched;
+      if (line.kind === 'welcome' || line.kind === 'approach') guidePending = !touched;
       line = undefined;
       quietUntil = time + .42;
     }
     if (welcomeAt <= time && !line && time >= quietUntil) {
       welcomeAt = Infinity;
-      say('welcome');
+      say(greeting);
     }
     if (pending && pending.until < time) pending = undefined;
     if (!line && time >= quietUntil && welcomeAt === Infinity) {
@@ -177,7 +191,7 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
     }
     if (action && time - action.since >= 2.65) action = undefined;
     if (!action && !pointers.size && automatic.checked && nextMove <= time) {
-      play(choose(idleMoves));
+      play(choose(nearbyStar() ? [...idleMoves, 'star', 'star'] : idleMoves));
       nextMove = time + wait(8, 20);
     }
 
@@ -192,7 +206,7 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
 
   function earDrive(ear, joint) {
     const kind = action?.kind;
-    const active = ear === 0 ? kind === 'left' || kind === 'welcome' : kind === 'right';
+    const active = ear === 0 ? kind === 'left' || kind === 'welcome' || kind === 'approach' : kind === 'right';
     if (!active) return 0;
     const age = time - action.since - joint * .055;
     const flutter = Math.sin(11 * Math.max(0, age - .12)) * smooth(age, .12, .31) * (1 - smooth(age, .39, 1.06));
@@ -240,5 +254,5 @@ export function createSpringCompanion(canvas, camera, model, rig, bounds, waterf
     });
   }
 
-  return { update, render, pick, pose, dispose: () => controller.abort() };
+  return { update, render, pick, pose, greet, dispose: () => controller.abort() };
 }

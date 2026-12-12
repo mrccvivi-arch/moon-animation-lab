@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createSpringApparition } from './spring-apparition.js';
 import { createSpringCamera } from './spring-camera.js';
 import { createMotion, inspectRig } from './rig.js';
+import { createSpringStar } from './spring-star.js';
 import { createSpringCompanion } from './spring-companion.js';
 import { createGroundShadow } from './meadow.js';
 import { createMoonlight } from './spring-moonlight.js';
@@ -24,6 +25,7 @@ const gold = byId('gold');
 const micro = byId('motion');
 const reset = byId('reset');
 const findMoon = byId('find-moon');
+const starMode = byId('star-mode');
 const caption = document.querySelector('.scene-caption');
 const hint = byId('camera-hint');
 toggle.addEventListener('click', () => {
@@ -114,7 +116,7 @@ async function start() {
     }
   });
 
-  const { water, solids, gardenHeight, sway, waterfall } = createLandscape(scene);
+  const { water, solids, gardenHeight, sway, waterfall, starObstacles } = createLandscape(scene);
   const garden = createSpringGarden(scene, gardenHeight);
   const showGarden = byId('garden');
   const particles = createSpringParticles(scene);
@@ -140,21 +142,42 @@ async function start() {
     particles.resize(renderer.domElement.height);
   }
   const apparition = createSpringApparition(scene, renderer.domElement, camera, view, solids, moonBounds, gardenHeight);
+  const star = createSpringStar(scene, camera, gardenHeight, starObstacles, actor.position);
+  let exploring = true;
+  let queuedView;
+  view.startFollowing(star.position);
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
   function resetView() {
     if (apparition.active()) apparition.close();
+    else if (exploring) view.startFollowing(star.position);
     else view.reset();
   }
-  let focusAfterReturn = false;
-  function showMoon() {
-    if (apparition.active()) {
-      focusAfterReturn = true;
-      apparition.close();
-    } else view.focusMoon();
+  function applyView(mode) {
+    exploring = mode === 'explore';
+    star.clearInput();
+    starMode.textContent = exploring ? '自由观景' : '操控小星星';
+    starMode.setAttribute('aria-pressed', String(!exploring));
+    if (exploring) view.startFollowing(star.position);
+    else {
+      if (mode === 'moon') view.focusMoon();
+      else view.reset();
+      companion?.greet('welcome');
+    }
+    renderer.domElement.focus({ preventScroll: true });
   }
+  function switchView(mode) {
+    if (!apparition.active()) applyView(mode);
+    else {
+      queuedView = mode;
+      apparition.close();
+    }
+  }
+  const showMoon = () => switchView('moon');
+  const toggleMode = () => switchView(exploring ? 'observe' : 'explore');
   reset.addEventListener('click', resetView);
   findMoon.addEventListener('click', showMoon);
+  starMode.addEventListener('click', toggleMode);
   resize();
 
   let destroyed = false;
@@ -188,15 +211,14 @@ async function start() {
     water(time, gust, shimmer.valueAsNumber / 100);
     sway(time, breeze.checked, gust);
     garden.update(time, gust, showGarden.checked, breeze.checked);
+    if (queuedView && !apparition.active()) {
+      applyView(queuedView);
+      queuedView = undefined;
+    }
+    star.update(dt, Boolean(moon) && exploring && !apparition.active(), () => companion.greet('approach'));
     moon?.(dt, gust, elapsed);
     if (wardrobe) moonlight(elapsed, wardrobe.state);
-    if (!apparition.active()) {
-      if (focusAfterReturn) {
-        focusAfterReturn = false;
-        view.focusMoon();
-      }
-      view.update(dt);
-    }
+    if (!apparition.active()) view.update(dt, exploring ? star.position : undefined);
     companion?.render(!apparition.active());
     renderer.render(scene, apparition.update(elapsed, time, gust, count));
     resume();
@@ -214,7 +236,10 @@ async function start() {
     resume();
   }
   function visibility() {
-    if (document.hidden) stop();
+    if (document.hidden) {
+      star.clearInput();
+      stop();
+    }
     else resume();
   }
   function exit(event) {
@@ -224,6 +249,7 @@ async function start() {
     observer.disconnect();
     reset.removeEventListener('click', resetView);
     findMoon.removeEventListener('click', showMoon);
+    starMode.removeEventListener('click', toggleMode);
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pageshow', resume);
     window.removeEventListener('pagehide', exit);
@@ -232,6 +258,7 @@ async function start() {
     apparition.dispose();
     view.dispose();
     wardrobe?.dispose();
+    star.dispose();
     companion?.dispose();
     plush?.dispose();
     dispose(scene);
@@ -282,9 +309,18 @@ async function start() {
     actor.updateMatrixWorld(true);
     moonBounds.copy(rig.box).translate(lift.position).applyMatrix4(actor.matrixWorld);
     const plants = scene.getObjectByName('Spring garden');
-    companion = createSpringCompanion(renderer.domElement, camera, model, rig, moonBounds, waterfall);
+    companion = createSpringCompanion(renderer.domElement, camera, model, rig, moonBounds, waterfall,
+      () => exploring && star.near() ? star.position : undefined);
     wardrobe = bindSpringWardrobe(renderer.domElement, camera, rig.feet[0].mesh, [...solids, plants],
-      () => !apparition.active(), companion.pick);
+      () => !apparition.active(), hit => {
+        if (exploring && !star.near()) {
+          star.hintNear();
+          return false;
+        }
+        companion.pick(hit);
+        return true;
+      });
+    if (!exploring) companion.greet('welcome');
     const motion = createMotion(rig, lift);
     const params = { speed: .60, amplitude: .36, softness: .84, wind: 0 };
     const travel = { portrait: companion.pose, gait: 0, pace: 0, force: 0, turn: 0, height: 0, cycle: 0, wind: 0 };
