@@ -24,6 +24,28 @@
       <label><input id="gold" type="checkbox" checked> 金色微粒</label>
       <label><input id="garden" type="checkbox" checked> 奇幻植物</label>
       <label><input id="motion" type="checkbox" checked> 月的微动作</label>
+      <fieldset id="wardrobe-test" disabled>
+        <legend>月光造型测试</legend>
+        <label><input type="checkbox" id="cape" checked> 月光披肩</label>
+        <label><input type="checkbox" id="forehead" checked> 额头月牙</label>
+        <label for="cape-color">披肩颜色</label>
+        <select id="cape-color">
+          <option value="blue" selected>矢车菊蓝</option>
+          <option value="mist">浅雾蓝</option>
+          <option value="ivory">象牙白</option>
+        </select>
+        <label class="test-slider">披肩尺寸 <input id="cape-size" type="range" min="100" max="107" value="100"></label>
+        <label class="test-slider">披肩高度 <input id="cape-height" type="range" min="-2" max="2" value="0"></label>
+        <label class="fit-select">印记尺寸 <select id="mark-size">
+          <option value="36">精细</option><option value="38">小</option><option value="41" selected>默认</option>
+          <option value="44">大</option><option value="46">饱满</option>
+        </select></label>
+        <label class="fit-select">印记高度 <select id="mark-height">
+          <option value="-6">低</option><option value="-3">稍低</option><option value="0" selected>默认</option>
+          <option value="3">稍高</option><option value="6">高</option>
+        </select></label>
+        <button type="button" id="reset-wardrobe">恢复默认造型</button>
+      </fieldset>
       <fieldset id="plush-test" disabled>
         <legend>月的毛绒测试</legend>
         <label for="plush-mode">材质</label>
@@ -37,6 +59,18 @@
         <label class="plush-slider">局部柔光 <input id="moon-light" type="range" min="0" max="100" value="56"></label>
         <button id="reset-plush" type="button">恢复默认设置</button>
       </fieldset>
+    </section>
+    <section id="wardrobe" aria-label="月的造型" hidden>
+      <button type="button" id="wardrobe-entry" aria-controls="wardrobe-choices" aria-expanded="false">换个造型？</button>
+      <div id="wardrobe-choices" hidden>
+        <div class="wardrobe-heading"><strong>月的造型</strong><button type="button" id="wardrobe-close" aria-label="关闭造型选择">×</button></div>
+        <div class="wardrobe-options">
+          <button type="button" data-look="original" aria-pressed="false">原本的月</button>
+          <button type="button" data-look="mark" aria-pressed="false">月光印记</button>
+          <button type="button" data-look="cape" aria-pressed="false">月光披肩</button>
+          <button type="button" data-look="complete" aria-pressed="true">完整月光造型</button>
+        </div>
+      </div>
     </section>
     <p id="status" role="status">正在加载春深处…</p>
   </main>

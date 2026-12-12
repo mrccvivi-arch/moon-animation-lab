@@ -5,6 +5,8 @@ import { createSpringCamera } from './spring-camera.js';
 import { createMotion, inspectRig } from './rig.js';
 import { createCompanionMotion } from './companion-motion.js';
 import { createGroundShadow } from './meadow.js';
+import { createMoonlight } from './spring-moonlight.js';
+import { bindSpringWardrobe } from './spring-wardrobe.js';
 import { createMoonPlush } from './spring-plush.js';
 import { createSpringGarden } from './spring-garden.js';
 import { createLandscape, stone } from './spring-landscape.js';
@@ -135,6 +137,8 @@ async function start() {
   let lost = false;
   let moon;
   let plush;
+  let moonlight;
+  let wardrobe;
   function stop() {
     cancelAnimationFrame(frameId);
     frameId = 0;
@@ -145,13 +149,15 @@ async function start() {
   }
   function frame(timestamp) {
     frameId = 0;
-    const dt = previous === undefined ? 0 : Math.min((timestamp - previous) / 1000, .05);
+    const elapsed = previous === undefined ? 0 : (timestamp - previous) / 1000;
+    const dt = Math.min(elapsed, .05);
     previous = timestamp;
     time += dt;
     const gust = particles.update(time, dt, breeze.checked, petals.checked, gold.checked);
     water(time, gust);
     garden.update(time, gust, showGarden.checked, breeze.checked);
     moon?.(dt, gust);
+    if (wardrobe) moonlight(elapsed, wardrobe.state);
     view.update(dt);
     renderer.render(scene, camera);
     resume();
@@ -184,6 +190,7 @@ async function start() {
     renderer.domElement.removeEventListener('webglcontextlost', contextLost);
     renderer.domElement.removeEventListener('webglcontextrestored', contextRestored);
     view.dispose();
+    wardrobe?.dispose();
     plush?.dispose();
     dispose(scene);
     renderer.dispose();
@@ -228,6 +235,9 @@ async function start() {
     actor.scale.setScalar(1.50 / (rig.box.max.y - rig.box.min.y));
     // Keep the shared foot correction in local rig coordinates.
     lift.updateMatrixWorld(true);
+    moonlight = createMoonlight(model, rig);
+    const plants = scene.getObjectByName('Spring garden');
+    wardrobe = bindSpringWardrobe(renderer.domElement, camera, rig.feet[0].mesh, [...solids, plants]);
     const motion = createMotion(rig, lift);
     const companion = createCompanionMotion();
     const params = { speed: .60, amplitude: .36, softness: .84, wind: 0 };
