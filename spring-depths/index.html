@@ -37,6 +37,17 @@
         <label class="apparition-slider">上下位置 <input id="apparition-y" type="range" min="-10" max="10" value="0"></label>
         <label class="apparition-slider">环境微光 <input id="apparition-glow" type="range" min="0" max="100" value="55"></label>
       </fieldset>
+      <fieldset id="lighting-test">
+        <legend>光影与氛围测试</legend>
+        <label class="apparition-slider">阳光强度 <input id="spring-sun" type="range" min="55" max="135" value="100"></label>
+        <label class="apparition-slider">远景雾效 <input id="spring-fog" type="range" min="0" max="145" value="100"></label>
+        <label class="apparition-slider">水面波光 <input id="spring-shimmer" type="range" min="0" max="150" value="100"></label>
+        <label class="apparition-slider">接触阴影 <input id="apparition-shadow-strength" type="range" min="0" max="100" value="64"></label>
+        <label class="apparition-slider">花瓣数量 <input id="spring-petal-count" type="range" min="0" max="49" value="33"></label>
+        <label><input id="apparition-auto" type="checkbox"> 自动切换立绘</label>
+        <label class="apparition-slider">切换间隔（秒） <input id="apparition-interval" type="range" min="60" max="120" step="10" value="90"></label>
+        <button id="reset-lighting" type="button">恢复光影默认值</button>
+      </fieldset>
       <fieldset id="wardrobe-test" disabled>
         <legend>月光造型测试</legend>
         <label><input type="checkbox" id="cape" checked> 月光披肩</label>

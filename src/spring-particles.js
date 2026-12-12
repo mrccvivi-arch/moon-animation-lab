@@ -78,16 +78,18 @@ export function createSpringParticles(scene) {
   let windTravel = 0;
   return {
     resize(height) { gold.material.uniforms.screenHeight.value = height; },
-    update(time, dt, breeze, petals, dust) {
+    update(time, dt, breeze, petals, dust, count = 49) {
       // Adapt Cloudhaven's gradual rise, hold, and fall to a shorter local gust.
       const age = (time + 2) % 27;
       const gust = breeze ? smooth(age, 5, 9) * (1 - smooth(age, 11, 17)) : 0;
       // Both layers follow the same gust and keep their position when it subsides.
       windTravel += gust * dt * .075;
-      petal.visible = petals;
+      petal.count = count;
+      petal.visible = petals && count > 0;
       gold.visible = dust;
-      if (petals) {
-        for (const [i, leaf] of leaves.entries()) {
+      if (petal.visible) {
+        for (let i = 0; i < count; i++) {
+          const leaf = leaves[i];
           const { x, z, phase, wobble, speed, size } = leaf;
           const swing = time * (1.2 + speed) + wobble;
           const progress = (time * speed * .53 + phase) % 1;
@@ -102,6 +104,10 @@ export function createSpringParticles(scene) {
             pose.position.set(x + drift + Math.sin(swing) * .24,
               4.65 * (1 - progress) + .13, z + Math.cos(swing * .59) * .32);
             pose.rotation.set(swing * .7, swing * .57, Math.sin(swing * .78));
+          }
+          if (i >= 24 && i < 30 && gust > .01) {
+            pose.position.set(-10.4 + flight * 14, .65 + Math.sin(flight * Math.PI) * (1 + i * .022) + Math.sin(swing) * .11,
+              2.4 - Math.sin(flight * Math.PI) * 3.5 + (i - 26) * .21);
           }
           // Thin the flower rain along the sightline in front of Moon.
           const faceClearance = Math.hypot(pose.position.x - 1.6, (pose.position.y - 1.53) * 1.8);

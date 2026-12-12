@@ -56,7 +56,7 @@ function createSpringSky() {
     depthWrite: false,
     uniforms: {
       zenith: { value: new THREE.Color(0xa6d0ed) },
-      horizon: { value: new THREE.Color(0xf3e9db) },
+      horizon: { value: new THREE.Color(0xf7efe2) },
     },
     vertexShader: `
       varying vec3 skyPosition;
@@ -69,7 +69,7 @@ function createSpringSky() {
       varying vec3 skyPosition;
       void main() {
         vec3 direction = normalize(skyPosition);
-        float height = smoothstep(-.045, .36, direction.y);
+        float height = smoothstep(-.055, .31, direction.y);
         vec3 daylight = mix(horizon, zenith, height);
         float warmth = pow(max(0.0, dot(direction, normalize(vec3(-.62, .17, .65)))), 7.0);
         gl_FragColor = vec4(mix(daylight, vec3(1.0, .90, .75), warmth * .28), 1.0);
@@ -83,7 +83,7 @@ function createSpringSky() {
 
 async function start() {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xeae4d6, .021);
+  scene.fog = new THREE.FogExp2(0xe8ece6, .027);
   scene.add(createSpringSky());
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.45));
@@ -93,15 +93,27 @@ async function start() {
   const camera = new THREE.PerspectiveCamera(34, 1, .035, 90);
 
   const sky = new THREE.HemisphereLight(0xfff7e9, 0xe5dfd0, 1.51);
-  const sun = new THREE.DirectionalLight(0xffe9cf, 1.98);
-  sun.position.set(-3, 7, 4);
+  const sun = new THREE.DirectionalLight(0xffefda, 2.14);
+  sun.position.set(-4, 8, 3);
   const fill = new THREE.DirectionalLight(0xfff5e9, 1.10);
   fill.position.set(1.0, -.55, 4.8);
   const rim = new THREE.DirectionalLight(0xfff4e6, .69);
   rim.position.set(1, 6, -3);
   scene.add(sky, sun, fill, rim);
 
-  const { water, solids, gardenHeight } = createLandscape(scene);
+  const lightControls = byId('lighting-test');
+  const sunlight = byId('spring-sun');
+  const fogAmount = byId('spring-fog');
+  const shimmer = byId('spring-shimmer');
+  const petalCount = byId('spring-petal-count');
+  byId('reset-lighting').addEventListener('click', () => {
+    for (const input of lightControls.querySelectorAll('input')) {
+      input.value = input.defaultValue;
+      input.checked = input.defaultChecked;
+    }
+  });
+
+  const { water, solids, gardenHeight, sway } = createLandscape(scene);
   const garden = createSpringGarden(scene, gardenHeight);
   const showGarden = byId('garden');
   const particles = createSpringParticles(scene);
@@ -159,13 +171,17 @@ async function start() {
     const dt = Math.min(elapsed, .05);
     previous = timestamp;
     time += dt;
-    const gust = particles.update(time, dt, breeze.checked, petals.checked, gold.checked);
-    water(time, gust);
+    const count = petals.checked ? petalCount.valueAsNumber : 0;
+    sun.intensity = 2.14 * sunlight.valueAsNumber / 100;
+    scene.fog.density = .027 * fogAmount.valueAsNumber / 100;
+    const gust = particles.update(time, dt, breeze.checked, petals.checked, gold.checked, count);
+    water(time, gust, shimmer.valueAsNumber / 100);
+    sway(time, breeze.checked, gust);
     garden.update(time, gust, showGarden.checked, breeze.checked);
     moon?.(dt, gust);
     if (wardrobe) moonlight(elapsed, wardrobe.state);
     if (!apparition.active()) view.update(dt);
-    renderer.render(scene, apparition.update(elapsed, time, gust));
+    renderer.render(scene, apparition.update(elapsed, time, gust, count));
     resume();
   }
   function contextLost(event) {

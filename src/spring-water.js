@@ -30,7 +30,7 @@ function waterMaterial(fragment, transparent = false, helpers = "") {
         #include <fog_fragment>
       }
     `,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), time: { value: 0 }, wind: { value: 0 } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), time: { value: 0 }, wind: { value: 0 }, shimmer: { value: 1 } },
     fog: true,
     transparent, side: THREE.DoubleSide, depthWrite: !transparent,
   });
@@ -91,13 +91,15 @@ export function springWater(root, pool, fall, bounds) {
     vec2 basin = (p - vec2(${bounds.x}, ${bounds.z})) / vec2(${bounds.rx}, ${bounds.rz});
     float angle = atan(basin.y, basin.x);
     float shore = 1.0 + .09 * cos(angle * 3.0 + .51) + .07 * sin(angle * 5.0);
-    float edge = smoothstep(.66, 1.0, length(basin) / shore);
+    float edge = smoothstep(.63, 1.0, length(basin) / shore);
     float breeze = pow(.5 + .5 * sin(p.x * 5.5 + p.y * 3.1 - time * 2.0), 9.0) * wind;
-    vec3 water = mix(vec3(.078, .162, .342), vec3(.245, .352, .56), edge);
+    vec3 water = mix(vec3(.074, .179, .347), vec3(.32, .47, .56), edge);
     float glimmer = smoothstep(-.41, .75, sin(p.x * .81 + p.y * .49)
       * cos(p.y * .83 - p.x * .37 + time * .13));
-    water += vec3(.62, .73, .92) * (pow(max(0.0, drift), 7.0) * (.025 + .035 * glimmer)
-      + foam + rings * .17 + breeze * .04);
+    float facets = sin(p.x * 8.6 + p.y * 2.5 - time * 1.15 + sin(p.y * 1.7 + time * .18))
+      * cos(p.y * 14.3 + sin(p.x * 3.1) + time * .62);
+    float silver = pow(max(0.0, drift * .42 + facets * .58), 6.0) * (.053 + .26 * glimmer);
+    water += vec3(.82,.91,1.0) * (silver * shimmer + foam + rings * .15 + breeze * .036);
     float sunOffset = (p.x + 3.1 + .27 * p.y) * .67;
     float sunTrack = exp(-sunOffset * sunOffset);
     float flecks = pow(max(0.0, sin(p.x * 10.1 - p.y * 5.7 + time * .47)
@@ -105,14 +107,25 @@ export function springWater(root, pool, fall, bounds) {
     float patches = sin(p.x * 2.51 + p.y * 1.97 + sin(p.y * 1.7))
       * cos(p.y * 2.08 - p.x * 1.13 + sin(p.x * 1.31));
     float gold = (sunTrack * .86 + .09) * flecks * smoothstep(.02, .79, patches);
-    water = mix(water, vec3(.91, .56, .24), gold * .54);
+    water = mix(water, vec3(.91, .56, .24), gold * .13 * shimmer);
     gl_FragColor = vec4(water + wash * .011, 1.0);
-  `, false, 'uniform float wind;'));
+  `, false, 'uniform float wind, shimmer;'));
   root.add(pond);
 
-  return (time, wind) => {
+  const mist = new THREE.Mesh(new THREE.PlaneGeometry(3.45, .73), waterMaterial(`
+    vec2 uv = point - vec2(.5,.42);
+    float veil = 1.0 - smoothstep(.05,.49,length(uv * vec2(1.0,.92)));
+    float movement = .80 + .12 * sin(time * .61 + uv.x * 14.0) + .08 * sin(uv.y * 22.0 - time * .81);
+    gl_FragColor = vec4(vec3(.87,.93,.96), veil * movement * .16);
+  `, true));
+  mist.position.set(fall.x, .31, fall.z + .60);
+  root.add(mist);
+
+  return (time, wind, shimmer) => {
     falls.material.uniforms.time.value = time;
     pond.material.uniforms.time.value = time;
     pond.material.uniforms.wind.value = wind;
+    pond.material.uniforms.shimmer.value = shimmer;
+    mist.material.uniforms.time.value = time;
   };
 }

@@ -120,24 +120,35 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
 #apparition-art { position: absolute; inset: 0; }
 .apparition-portrait {
   position: absolute;
-  bottom: var(--portrait-bottom, 16%);
-  left: var(--portrait-left, 30%);
-  width: min(56vw, 520px);
-  height: var(--portrait-size, 53%);
-  transform: translateX(-50%);
-  transform-origin: center bottom;
-  object-fit: contain;
-  object-position: center bottom;
   opacity: 0;
   transition: opacity 520ms ease;
   user-select: none;
   pointer-events: none;
 }
-.apparition-portrait.visible { opacity: 1; animation: apparition-breath 7s ease-in-out infinite; }
-@keyframes apparition-breath {
-  0%, 100% { transform: translateX(-50%) scale(1); }
-  50% { transform: translateX(-50%) scale(1.012); }
+#apparition-art.switching .apparition-portrait { transition-duration: 1.8s; }
+.apparition-portrait.visible { opacity: 1; }
+.apparition-contact {
+  position: absolute;
+  width: var(--contact-width, 8vw);
+  height: var(--contact-height, 2vh);
+  left: var(--contact-x);
+  top: var(--contact-y);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #263e31b8, #314f3673 34%, transparent 73%);
+  opacity: var(--contact-opacity, 0);
 }
+.apparition-mote, .apparition-butterfly { position: absolute; z-index: 2; }
+.apparition-mote { width: 4px; height: 4px; border-radius: 50%; background: #fff2c9; box-shadow: 0 0 4px #fff3ce99; }
+.apparition-mote.petal { width: 9px; height: 4px; border-radius: 75% 25% 70% 30%; background: #eff3ff; box-shadow: none; }
+.apparition-butterfly { width: 15px; height: 10px; }
+.apparition-butterfly::before, .apparition-butterfly::after {
+  content: ""; position: absolute; width: 7px; height: 9px;
+  background: #f2dc9c; border-radius: 80% 65% 45% 70%; transform-origin: right center;
+  animation: spring-wing .58s ease-in-out infinite alternate;
+}
+.apparition-butterfly::after { right: 0; transform-origin: left center; animation-delay: -.12s; }
+@keyframes spring-wing { from { scale: .45 1; } to { scale: 1 1; } }
 #apparition-close {
   position: absolute;
   bottom: max(22px, env(safe-area-inset-bottom));
@@ -145,19 +156,19 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
   background: #faf5e9ed;
 }
 #apparition:not([hidden]) ~ #wardrobe { display: none; }
-#apparition-test {
+#apparition-test, #lighting-test {
   border: 1px solid #ddd9c9;
   border-radius: 13px;
   margin: 5px 0 8px;
   padding: 0 10px 10px;
 }
-#apparition-test legend { padding: 0 4px; font-size: .82rem; }
+#apparition-test legend, #lighting-test legend { padding: 0 4px; font-size: .82rem; }
 #apparition-status { max-width: 13rem; margin: 5px 0; font-size: .75rem; }
-#apparition-test .apparition-slider { justify-content: space-between; min-height: 36px; font-size: .85rem; }
+#apparition-test .apparition-slider, #lighting-test .apparition-slider { justify-content: space-between; min-height: 36px; font-size: .85rem; }
 .apparition-slider input { width: 6rem; }
 .apparition-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
 .apparition-buttons button { padding: 0 8px; font-size: .76rem; }
 @media (prefers-reduced-motion: reduce) {
   .apparition-portrait { transition-duration: 160ms; }
-  .apparition-portrait.visible { animation: none; }
+  #apparition-art.switching .apparition-portrait { transition-duration: 160ms; }
 }

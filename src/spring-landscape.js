@@ -234,8 +234,62 @@ export function createLandscape(scene) {
     return y < .03 && poolDistance(x, z) < 1 ? null : y + .009;
   }
 
+  // Small groups frame the apparition shore, leaving its standing spot open.
+  const flowersOnBank = [], stemsOnBank = [], hearts = [];
+  for (const [cx, cz] of [[-11.94,1.64],[-10.37,2.85],[-11.90,3.20],[-10.02,3.36]]) {
+    for (let i = 0; i < 9; i++) {
+      const x = cx + (random() - .5) * .76, z = cz + (random() - .5) * .55;
+      const ground = gardenHeight(x,z);
+      if (ground === null) continue;
+      const length = .13 + random() * .24;
+      const bud = .025 + random() * .025;
+      stemsOnBank.push({ at:[x,ground + length * .52,z], scale:[.012,length * .55,.012], rotation:[0,0,0], tint:i });
+      hearts.push({ at:[x,ground + length,z], scale:[bud * .38,bud * .38,bud * .38], rotation:[0,0,0], tint:i });
+      for (let k = 0; k < 5; k++) {
+        const angle = k * Math.PI * .4;
+        flowersOnBank.push({ at:[x + Math.sin(angle) * bud,ground + length,z + Math.cos(angle) * bud],
+          scale:[bud * .61,bud * .35,bud], rotation:[.14,angle,0], tint:i % 4 });
+      }
+    }
+  }
+  batch(root, shape, material, [0x628e7e,0x82a48d], stemsOnBank);
+  batch(root, shape, material, [0x7ca6dc,0xfff1d3,0xabbfe5,0xefd799], flowersOnBank);
+  batch(root, shape, material, [0xd9ad69,0xf0d997], hearts);
+
+  const canopyWind = { value: new THREE.Vector2() };
+  trees[1].material.onBeforeCompile = shader => {
+    shader.uniforms.canopyWind = canopyWind;
+    shader.vertexShader = 'uniform vec2 canopyWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 center = instanceMatrix[3].xyz;
+      transformed.x += sin(canopyWind.x * (.61 + fract(center.x * .79) * .26) + center.z * .59)
+        * canopyWind.y * .062;
+    `);
+  };
+
+  // Sample the bank slope so the three soft stamps follow the grass surface.
+  const shadeMaterial = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 p; void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader: `varying vec2 p; void main(){
+      vec2 q=p-.5; float canopy=1.0-smoothstep(.05,.49,length(q));
+      float gaps=.73+.14*cos(q.x*24.0+q.y*8.0)+.13*sin(q.y*21.0-q.x*9.0);
+      gl_FragColor=vec4(.20,.34,.28,canopy*gaps*.16);
+    }`,
+  });
+  for (const [cx, cz, width, length] of [[-11.5,-3.8,4,2.5],[6.8,-2.2,3.8,2.5],[3.8,-5.0,3.6,2.8]]) {
+    const shade = new THREE.PlaneGeometry(width,length,8,7).rotateX(-Math.PI/2);
+    const positions = shade.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const x = cx + positions.getX(i), z = cz + positions.getZ(i);
+      positions.setXYZ(i,x,(gardenHeight(x,z) ?? -.12) + .012,z);
+    }
+    shade.computeBoundingSphere();
+    root.add(new THREE.Mesh(shade, shadeMaterial));
+  }
   return {
     gardenHeight,
+    sway(time, wind, gust) { canopyWind.value.set(time, wind ? .22 + gust * .78 : 0); },
     water: springWater(root, poolGeometry(), fall, pool),
     solids: [banks, cliff, shoreRocks, seat, distantHills, distantBranches, distantGrove, ...trees],
   };

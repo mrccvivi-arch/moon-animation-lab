@@ -4,6 +4,8 @@ const files = import.meta.glob('./spring-apparitions/*.{png,webp}', {
   eager: true, query: '?url', import: 'default',
 });
 const poses = ['a', 'b'];
+// The lowest opaque pixels of the supplied, uncropped PNGs locate the shoes.
+const shoe = { a: [.578, .997], b: [.617, .992] };
 const labels = { a: '月的幻影，舒展姿态', b: '月的幻影，持花姿态' };
 const rise = THREE.MathUtils.smoothstep;
 const bounded = THREE.MathUtils.clamp;
@@ -125,11 +127,11 @@ function createAtmosphere(root) {
   const pose = new THREE.Object3D();
   for (let i = 0; i < petals.count; i++) petals.setColorAt(i, new THREE.Color(i % 3 ? 0xc5d9f3 : 0xfff5df));
 
-  return function update(time, age, dream, gust, amount) {
+  return function update(time, age, dream, gust, amount, calm, count) {
     light.visible = dream > .01;
-    light.material.uniforms.strength.value = dream * amount * .19;
+    light.material.uniforms.strength.value = dream * amount * .073;
     for (let i = 0; i < n; i++) {
-      const t = time * (.19 + i % 4 * .039) + i * 2.399;
+      const t = time * (.19 + i % 4 * .039) * (calm ? .55 : 1) + i * 2.399;
       const r = (.30 + i * .055) * (.34 + .66 * dream);
       coords.setXYZ(i, Math.sin(t) * r + gust * .19, .26 + (i % 6) * (.075 + dream * .25) +
         .12 * Math.sin(t * .67), Math.cos(t) * r);
@@ -138,13 +140,14 @@ function createAtmosphere(root) {
     }
     coords.needsUpdate = opacity.needsUpdate = true;
 
-    petals.visible = dream > .02;
+    petals.count = Math.min(11, Math.round(count * .25));
+    petals.visible = dream > .02 && petals.count > 0;
     if (!petals.visible) return;
     for (let i = 0; i < petals.count; i++) {
-      const t = (age * (.085 + i % 3 * .019) + i * .217) % 1;
+      const t = (age * (.085 + i % 3 * .019) * (calm ? .53 : 1) + i * .217) % 1;
       const angle = i * 2.399 + age * .39;
       pose.position.set(Math.cos(angle) * (.23 + t * .76) + (.4 + gust * .34) * t,
-        .19 + t * (1.08 + i % 4 * .22), Math.sin(angle) * (.15 + t * .75));
+        .19 + t * (1.08 + i % 4 * .22), Math.sin(angle) * (.15 + t * .75) + Math.sin(t * Math.PI) * .22);
       pose.rotation.set(angle * .7, angle, t * 5.0);
       const size = dream * (.04 + i % 4 * .011) * rise(t, 0, .13) * (1 - rise(t, .74, 1));
       pose.scale.set(size, size * 1.4, size);
@@ -160,6 +163,21 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
   const layer = byId('apparition');
   const art = byId('apparition-art');
   const info = byId('apparition-status');
+  const auto = byId('apparition-auto');
+  const interval = byId('apparition-interval');
+  const shadowStrength = byId('apparition-shadow-strength');
+  const shadow = document.createElement('span');
+  shadow.className = 'apparition-contact';
+  art.append(shadow);
+  const motes = Array.from({ length: 6 }, (_, i) => {
+    const el = document.createElement('span');
+    el.className = 'apparition-mote' + (i < 2 ? ' petal' : '');
+    art.append(el);
+    return el;
+  });
+  const butterfly = document.createElement('span');
+  butterfly.className = 'apparition-butterfly';
+  art.append(butterfly);
   const closeTest = byId('apparition-close-test');
   const buttons = { a: byId('apparition-a'), b: byId('apparition-b') };
   const size = byId('apparition-size');
@@ -245,6 +263,7 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
       look.copy(savedTarget);
       yaw = lift = aimYaw = aimLift = 0;
     }
+    art.classList.toggle('switching', mode === 'shown' && selected !== key);
     selected = lastPose = key;
     age = 0;
     layer.hidden = false;
@@ -255,6 +274,7 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
 
   function close() {
     if (mode === 'idle' || mode === 'return') return;
+    art.classList.remove('switching');
     selected = undefined;
     display();
     closeTest.disabled = true;
@@ -295,7 +315,7 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
     const distance = ray.ray.origin.distanceTo(contact);
     ray.far = distance;
     if (ray.intersectObjects(solids, false).length) return;
-    const next = lastPose === 'a' ? 'b' : 'a';
+    const next = mode === 'idle' || lastPose === 'b' ? 'a' : 'b';
     open(loaded[next] ? next : lastPose ?? 'b');
   }, listen);
   for (const type of ['pointercancel', 'lostpointercapture']) canvas.addEventListener(type, event => {
@@ -303,11 +323,14 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
     if (tap?.id === event.pointerId) tap = undefined;
   }, listen);
 
-  function update(dt, time, gust) {
+  function update(dt, time, gust, count) {
     age += dt;
     dream = THREE.MathUtils.damp(dream, mode === 'idle' || mode === 'return' ? 0 : 1, 3.4, dt);
-    if (root.visible) atmosphere(time, age, dream, gust, glow.valueAsNumber / 100);
+    if (root.visible) atmosphere(time, age, dream, gust, glow.valueAsNumber / 100, selected === 'b', count);
     if (mode === 'idle') return camera;
+    if (mode === 'shown' && auto.checked && loaded.a && loaded.b && age >= interval.valueAsNumber) {
+      open(selected === 'a' ? 'b' : 'a');
+    }
     if (dreamCamera.aspect !== camera.aspect || dreamCamera.fov !== camera.fov) {
       dreamCamera.aspect = camera.aspect;
       dreamCamera.fov = camera.fov;
@@ -347,11 +370,37 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
     dreamCamera.lookAt(look);
     dreamCamera.updateMatrixWorld();
     ndc.copy(feet).project(dreamCamera);
-    const left = bounded(50 + ndc.x * 50 + offsetX.valueAsNumber, 24, 76);
-    const bottom = bounded(50 + ndc.y * 50 + offsetY.valueAsNumber, 9, 36);
-    art.style.setProperty('--portrait-left', left + '%');
-    art.style.setProperty('--portrait-bottom', bottom + '%');
-    art.style.setProperty('--portrait-size', size.value + '%');
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const x = bounded(.5 + ndc.x * .5 + offsetX.valueAsNumber / 100, .18, .86) * w;
+    const y = (1 - bounded(.5 + ndc.y * .5 + offsetY.valueAsNumber / 100, .09, .36)) * h;
+    const desiredHeight = size.valueAsNumber / 100 * h;
+    let height = desiredHeight;
+    let width = height / 1.55;
+    for (const key of poses) {
+      const image = loaded[key];
+      if (!image) continue;
+      const ratio = image.naturalWidth / image.naturalHeight;
+      const fittedHeight = Math.min(desiredHeight, w * .49 / ratio, (y - 12) / shoe[key][1],
+        (x - 10) / (ratio * shoe[key][0]), (w - x - 10) / (ratio * (1 - shoe[key][0])));
+      const fittedWidth = fittedHeight * ratio;
+      const left = x - fittedWidth * shoe[key][0];
+      image.style.cssText = `left:${left}px;top:${y - fittedHeight * shoe[key][1]}px;width:${fittedWidth}px;height:${fittedHeight}px`;
+      if (selected === key) { height = fittedHeight; width = fittedWidth; }
+    }
+    shadow.style.cssText = `--contact-x:${x}px;--contact-y:${y}px;--contact-width:${width * .35}px;--contact-height:${height * .054}px;--contact-opacity:${dream * shadowStrength.valueAsNumber / 100}`;
+    const calm = selected === 'b';
+    const light = glow.valueAsNumber / 100;
+    for (const [i, mote] of motes.entries()) {
+      const t = (age * (calm ? .066 : .118) + i * .193) % 1;
+      const visible = rise(t, 0, .22) * (1 - rise(t,.68,1)) * dream;
+      // The leading two petals pass at hand height. The others stay away from the face.
+      const dx = i < 2 ? (.20 + .44 * t) : (.13 + i * .067) * (i % 2 ? -1 : 1) + .09 * Math.sin(age * .37 + i);
+      mote.style.cssText = `left:${x + dx * width}px;top:${y - height * (i < 2 ? .59 + .06 * Math.sin(t * Math.PI) : .22 + i * .064)}px;opacity:${reduced || !selected ? 0 : visible * (i < 2 ? Math.min(1,count / 20) : light)};rotate:${t * 115}deg`;
+    }
+    const flight = (age + 7) % 17;
+    const flutter = calm && !reduced ? rise(flight, 0, 1.1) * (1 - rise(flight, 3.5, 5.8)) * dream : 0;
+    butterfly.style.cssText = `left:${x + width * (.35 + flight * .09)}px;top:${y - height * (.46 + .06 * Math.sin(flight * 1.2))}px;opacity:${flutter}`;
     return dreamCamera;
   }
 
