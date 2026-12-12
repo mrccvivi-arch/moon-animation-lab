@@ -172,3 +172,33 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
   .apparition-portrait { transition-duration: 160ms; }
   #apparition-art.switching .apparition-portrait { transition-duration: 160ms; }
 }
+
+#moon-interaction-test { margin: 5px 0; padding: 0 10px 9px; border: 1px solid #ddd9c9; border-radius: 13px; }
+#moon-interaction-test legend { padding: 0 4px; font-size: .82rem; }
+#moon-interaction-test .apparition-buttons { flex-wrap: wrap; }
+#moon-dialogue {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  pointer-events: none;
+  max-width: min(225px, calc(100vw - 24px));
+  padding: .45em .72em;
+  border-radius: .8em;
+  background: #fffaf0de;
+  color: #33434e;
+  font-size: clamp(.92rem, 2vw, 1.06rem);
+  line-height: 1.5;
+  box-shadow: 0 2px 14px #41536d19;
+  opacity: 0;
+  transition: opacity .38s ease;
+}
+#moon-dialogue.visible { opacity: 1; }
+#moon-touch-light { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#moon-touch-light i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff9e7 15%, #fff6d5a0 50%, transparent 73%);
+}

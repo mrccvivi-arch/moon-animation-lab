@@ -17,6 +17,8 @@
       <h1 id="scene-title">春深处</h1>
       <p id="camera-hint">拖动旋转 · 双指缩放和平移</p>
     </div>
+    <div id="moon-dialogue" role="status" aria-live="polite"></div>
+    <div id="moon-touch-light" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <section id="test-panel" aria-label="场景测试" hidden>
       <button id="reset">重置视角</button>
       <label><input id="breeze" type="checkbox" checked> 微风</label>
@@ -24,6 +26,18 @@
       <label><input id="gold" type="checkbox" checked> 金色微粒</label>
       <label><input id="garden" type="checkbox" checked> 奇幻植物</label>
       <label><input id="motion" type="checkbox" checked> 月的微动作</label>
+      <fieldset id="moon-interaction-test" disabled>
+        <legend>月的互动测试</legend>
+        <div class="apparition-buttons">
+          <button type="button" data-moon-action="welcome">欢迎动作测试</button>
+          <button type="button" data-moon-action="head">头顶互动测试</button>
+          <button type="button" data-moon-action="left">左耳互动测试</button>
+          <button type="button" data-moon-action="right">右耳互动测试</button>
+          <button type="button" data-moon-action="body">身体互动测试</button>
+        </div>
+        <label><input id="moon-auto-motion" type="checkbox" checked> 自主行为</label>
+        <label><input id="moon-auto-speech" type="checkbox" checked> 自主对白</label>
+      </fieldset>
       <fieldset id="apparition-test">
         <legend>花岸立绘测试</legend>
         <div class="apparition-buttons">

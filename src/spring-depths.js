@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createSpringApparition } from './spring-apparition.js';
 import { createSpringCamera } from './spring-camera.js';
 import { createMotion, inspectRig } from './rig.js';
-import { createCompanionMotion } from './companion-motion.js';
+import { createSpringCompanion } from './spring-companion.js';
 import { createGroundShadow } from './meadow.js';
 import { createMoonlight } from './spring-moonlight.js';
 import { bindSpringWardrobe } from './spring-wardrobe.js';
@@ -113,7 +113,7 @@ async function start() {
     }
   });
 
-  const { water, solids, gardenHeight, sway } = createLandscape(scene);
+  const { water, solids, gardenHeight, sway, waterfall } = createLandscape(scene);
   const garden = createSpringGarden(scene, gardenHeight);
   const showGarden = byId('garden');
   const particles = createSpringParticles(scene);
@@ -157,6 +157,7 @@ async function start() {
   let plush;
   let moonlight;
   let wardrobe;
+  let companion;
   function stop() {
     cancelAnimationFrame(frameId);
     frameId = 0;
@@ -178,9 +179,10 @@ async function start() {
     water(time, gust, shimmer.valueAsNumber / 100);
     sway(time, breeze.checked, gust);
     garden.update(time, gust, showGarden.checked, breeze.checked);
-    moon?.(dt, gust);
+    moon?.(dt, gust, elapsed);
     if (wardrobe) moonlight(elapsed, wardrobe.state);
     if (!apparition.active()) view.update(dt);
+    companion?.render(!apparition.active());
     renderer.render(scene, apparition.update(elapsed, time, gust, count));
     resume();
   }
@@ -214,6 +216,7 @@ async function start() {
     apparition.dispose();
     view.dispose();
     wardrobe?.dispose();
+    companion?.dispose();
     plush?.dispose();
     dispose(scene);
     renderer.dispose();
@@ -259,32 +262,24 @@ async function start() {
     // Keep the shared foot correction in local rig coordinates.
     lift.updateMatrixWorld(true);
     moonlight = createMoonlight(model, rig);
+    actor.add(lift);
+    actor.updateMatrixWorld(true);
+    moonBounds.copy(rig.box).translate(lift.position).applyMatrix4(actor.matrixWorld);
     const plants = scene.getObjectByName('Spring garden');
-    wardrobe = bindSpringWardrobe(renderer.domElement, camera, rig.feet[0].mesh, [...solids, plants], () => !apparition.active());
+    companion = createSpringCompanion(renderer.domElement, camera, model, rig, moonBounds, waterfall);
+    wardrobe = bindSpringWardrobe(renderer.domElement, camera, rig.feet[0].mesh, [...solids, plants],
+      () => !apparition.active(), companion.pick);
     const motion = createMotion(rig, lift);
-    const companion = createCompanionMotion();
     const params = { speed: .60, amplitude: .36, softness: .84, wind: 0 };
     const travel = { portrait: companion.pose, gait: 0, pace: 0, force: 0, turn: 0, height: 0, cycle: 0, wind: 0 };
-    let age = 0;
-    let nextLook = 9;
-    let direction = 1;
-    moon = (dt, gust) => {
+    moon = (dt, gust, elapsed) => {
+      companion.update(elapsed, dt, !apparition.active());
       if (!micro.checked) return;
-      age += dt;
-      if (age > nextLook) {
-        companion.play('head', direction);
-        direction *= -1;
-        nextLook = age + 13 + Math.random() * 8;
-      }
-      companion.update(dt, false);
       travel.wind = gust * .13;
       actor.remove(lift);
       motion.update(dt, params, 'both', false, travel);
       actor.add(lift);
     };
-    actor.add(lift);
-    actor.updateMatrixWorld(true);
-    moonBounds.copy(rig.box).translate(lift.position).applyMatrix4(actor.matrixWorld);
     status.hidden = !lost;
     caption.classList.add('ready');
   } catch (error) {

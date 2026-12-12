@@ -173,6 +173,7 @@ export function createMotion(rig, lift) {
     if (!portrait) rotate(groups.head[0], turnAxes.pitch, running ? -0.011 * Math.cos(2 * cycle) : -0.004 * Math.sin(time * 1.65));
 
     if (portrait) {
+      rotate(groups.head[0], turnAxes.yaw, portrait.yaw ?? 0);
       rotate(groups.head[0], turnAxes.roll, portrait.roll);
       rotate(groups.head[0], turnAxes.pitch, portrait.pitch);
     }
@@ -217,7 +218,7 @@ export function createMotion(rig, lift) {
         const delay = joint * (0.06 + params.softness * 0.13);
         const t = time - delay;
         let drive = mode === 'wind' ? 0 : 0.09 * Math.sin(t * (index === 0 ? 1.43 : 1.04) + 0.7 * Math.sin(t * 0.49 + index));
-        if (portrait) drive = (index === 0 ? portrait.left : portrait.right) * (joint === 0 ? 0.12 : joint === 1 ? 0.49 : 1);
+        if (portrait) drive = (portrait.earDrive?.(index, joint) ?? (index === 0 ? portrait.left : portrait.right)) * (joint === 0 ? 0.12 : joint === 1 ? 0.49 : 1);
         if (relaxed) drive = -0.12 + (joint === 2 ? 0.12 * Math.sin(t * 7) * Math.max(0, Math.sin(t * 0.47 + index)) ** 18 : 0);
         if (isTested) {
           const pulse = (phaseTime - delay) * (index === 0 ? 2.48 : 1.96);

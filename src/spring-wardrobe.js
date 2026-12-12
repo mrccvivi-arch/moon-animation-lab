@@ -9,7 +9,7 @@ const combinations = {
   collar: ['collar'],
 };
 
-export function bindSpringWardrobe(canvas, camera, mesh, solids, canInteract = () => true) {
+export function bindSpringWardrobe(canvas, camera, mesh, solids, canInteract = () => true, onMoonTap = () => {}) {
   const byId = id => document.getElementById(id);
   const fieldset = byId('wardrobe-test');
   const card = byId('wardrobe');
@@ -134,8 +134,10 @@ export function bindSpringWardrobe(canvas, camera, mesh, solids, canInteract = (
     const moon = ray.intersectObject(mesh, false)[0];
     const blockers = solids.flatMap(solid => solid.visible && solid.isGroup ? solid.children : solid.visible ? [solid] : []);
     const blockage = moon && ray.intersectObjects(blockers, false)[0];
-    if (moon && (!blockage || moon.distance < blockage.distance)) offer();
-    else close();
+    if (moon && (!blockage || moon.distance < blockage.distance)) {
+      offer();
+      onMoonTap(moon);
+    } else close();
   }, listen);
   for (const type of ['pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, event => {
