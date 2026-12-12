@@ -45,6 +45,14 @@ npm run dev
 
 上一稳定版可在本地用 `git switch --detach phase-4-stable` 查看。线上回退可在独立仓库的 `main` 撤销陪伴模式提交后推送，现有 Pages 工作流会重新部署。
 
+## 春深处
+
+从实验室顶部进入 [春深处](https://mrccvivi-arch.github.io/moon-animation-lab/spring-depths/)。本地路径为 `/spring-depths/`。拖动或滑动可小幅转动视角，滚轮或双指可缩放。测试面板提供视角重置、微风、花瓣、金色微粒和月的微动作开关。关闭微动作会停在当前姿势。
+
+樱花树的分枝、观景石几何和瀑布水帘取自 Cloudhaven 春日场景的实现思路及局部代码。水池、地形和花雨范围按本观景镜头重设，并沿用实验室的月模型和陪伴微动作。手机竖屏为容纳两侧景物会扩大视场。iPad Safari 真机上的帧率和双指手势仍待确认。
+
+回看开发前的稳定版本可执行 `git switch --detach pre-spring-depths-stable`。线上回退可在实验仓库的 `main` 撤销加入春深处的提交并推送，由现有 GitHub Pages 工作流重新部署。
+
 ## 文件结构
 
 ```text
@@ -53,7 +61,8 @@ moon-animation-lab/
 ├── index.html                    动画实验室与中文控件
 ├── explore/index.html            自由探索
 ├── style/index.html              表情与造型
-├── vite.config.js                三个静态入口
+├── spring-depths/index.html      春深处独立测试入口
+├── vite.config.js                四个静态入口
 ├── package.json / package-lock.json
 ├── public/assets/moon_smart_rig.glb  上传模型的逐字节副本
 ├── src/
