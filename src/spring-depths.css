@@ -73,7 +73,7 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
 #plush-test label, #wardrobe-test label { min-height: 30px; font-size: .85rem; }
 #plush-test .plush-slider, #wardrobe-test .test-slider, #wardrobe-test .fit-select { justify-content: space-between; min-height: 40px; }
 #plush-test input[type="range"], #wardrobe-test input[type="range"] { width: 6rem; }
-#plush-test select, #wardrobe-test select { width: 100%; min-height: 38px; color: inherit; background: #fffaf0; border: 1px solid #d4cbb9; border-radius: 8px; font: inherit; }
+#plush-test select, #wardrobe-test select, .wardrobe-color select { width: 100%; min-height: 38px; color: inherit; background: #fffaf0; border: 1px solid #d4cbb9; border-radius: 8px; font: inherit; }
 
 #status { inset: 44% 16px auto; margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); padding: 12px 18px; background: #faf6ed; border-radius: 12px; }
 
@@ -102,3 +102,16 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
 #test-panel:not([hidden]) ~ #wardrobe { display: none; }
 
 #wardrobe-entry[hidden] { display: none; }
+
+
+.wardrobe-color {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding-left: 4px;
+  color: #365065;
+  font-size: .85rem;
+}
+.wardrobe-color select { width: auto; padding: 0 8px; }

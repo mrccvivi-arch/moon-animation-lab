@@ -28,6 +28,8 @@
         <legend>月光造型测试</legend>
         <label><input type="checkbox" id="cape" checked> 月光披肩</label>
         <label><input type="checkbox" id="forehead" checked> 额头月牙</label>
+        <label><input type="checkbox" id="ear-flower"> 耳边小花</label>
+        <label><input type="checkbox" id="petal-collar"> 花瓣小领</label>
         <label for="cape-color">披肩颜色</label>
         <select id="cape-color">
           <option value="blue" selected>矢车菊蓝</option>
@@ -69,7 +71,16 @@
           <button type="button" data-look="mark" aria-pressed="false">月光印记</button>
           <button type="button" data-look="cape" aria-pressed="false">月光披肩</button>
           <button type="button" data-look="complete" aria-pressed="true">完整月光造型</button>
+          <button type="button" data-look="flower" aria-pressed="false">耳边小花</button>
+          <button type="button" data-look="collar" aria-pressed="false">花瓣小领</button>
         </div>
+        <label class="wardrobe-color" for="wardrobe-cape-color">披肩配色
+          <select id="wardrobe-cape-color">
+            <option value="blue">矢车菊蓝</option>
+            <option value="mist">浅雾蓝</option>
+            <option value="ivory">象牙白</option>
+          </select>
+        </label>
       </div>
     </section>
     <p id="status" role="status">正在加载春深处…</p>

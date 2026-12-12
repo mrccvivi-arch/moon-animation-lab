@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 
 const combinations = {
-  original: [false, false],
-  mark: [false, true],
-  cape: [true, false],
-  complete: [true, true],
+  original: [],
+  mark: ['mark'],
+  cape: ['cape'],
+  complete: ['cape', 'mark'],
+  flower: ['flower'],
+  collar: ['collar'],
 };
 
 export function bindSpringWardrobe(canvas, camera, mesh, solids) {
@@ -15,7 +17,11 @@ export function bindSpringWardrobe(canvas, camera, mesh, solids) {
   const choices = byId('wardrobe-choices');
   const cape = byId('cape');
   const mark = byId('forehead');
+  const flower = byId('ear-flower');
+  const collar = byId('petal-collar');
+  const toggles = { cape, mark, flower, collar };
   const color = byId('cape-color');
+  const choiceColor = byId('wardrobe-cape-color');
   const capeSize = byId('cape-size');
   const capeHeight = byId('cape-height');
   const markSize = byId('mark-size');
@@ -33,15 +39,19 @@ export function bindSpringWardrobe(canvas, camera, mesh, solids) {
     Object.assign(state, {
       cape: cape.checked,
       mark: mark.checked,
+      flower: flower.checked,
+      collar: collar.checked,
       color: color.value,
       capeSize: capeSize.valueAsNumber,
       capeHeight: capeHeight.valueAsNumber,
       markSize: Number(markSize.value),
       markHeight: Number(markHeight.value),
     });
+    choiceColor.value = color.value;
     for (const option of options) {
-      const [hasCape, hasMark] = combinations[option.dataset.look];
-      option.setAttribute('aria-pressed', String(hasCape === state.cape && hasMark === state.mark));
+      const desired = combinations[option.dataset.look];
+      const active = Object.keys(toggles).every(key => state[key] === desired.includes(key));
+      option.setAttribute('aria-pressed', String(active));
     }
   }
 
@@ -65,13 +75,22 @@ export function bindSpringWardrobe(canvas, camera, mesh, solids) {
   byId('wardrobe-close').addEventListener('click', close, listen);
   for (const option of options) {
     option.addEventListener('click', () => {
-      [cape.checked, mark.checked] = combinations[option.dataset.look];
+      const desired = combinations[option.dataset.look];
+      for (const [key, toggle] of Object.entries(toggles)) toggle.checked = desired.includes(key);
       sync();
     }, listen);
   }
-  fieldset.addEventListener('input', sync, listen);
+  fieldset.addEventListener('input', event => {
+    if (event.target === cape && cape.checked) collar.checked = false;
+    if (event.target === collar && collar.checked) cape.checked = false;
+    sync();
+  }, listen);
+  choiceColor.addEventListener('input', () => {
+    color.value = choiceColor.value;
+    sync();
+  }, listen);
   byId('reset-wardrobe').addEventListener('click', () => {
-    for (const toggle of [cape, mark]) toggle.checked = toggle.defaultChecked;
+    for (const toggle of Object.values(toggles)) toggle.checked = toggle.defaultChecked;
     for (const slider of [capeSize, capeHeight]) slider.value = slider.defaultValue;
     for (const select of [color, markSize, markHeight]) select.selectedIndex = [...select.options].findIndex(option => option.defaultSelected);
     sync();

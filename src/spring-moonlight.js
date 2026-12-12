@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 
 const centerX = .062;
-const collarY = .219;
+const collarY = .209;
 const capeColors = { blue: 0x6487b7, mist: 0xa6bbdd, ivory: 0xece2cd };
 
 function crescent() {
@@ -47,17 +47,26 @@ function bindSurface(model, mesh, bottom, top, frontOnly = false) {
   return new THREE.Mesh(geometry, mesh.material);
 }
 
-function makeCape(model, mesh) {
+function radialSampler(binding) {
+  const ray = new THREE.Raycaster();
+  const origin = new THREE.Vector3();
+  const inward = new THREE.Vector3();
+  return (angle, y) => {
+    const x = Math.sin(angle);
+    const z = Math.cos(angle);
+    origin.set(centerX + x * .45, y, z * .45);
+    ray.set(origin, inward.set(-x, 0, -z));
+    const hit = ray.intersectObject(binding, false)[0];
+    return hit ? .45 - hit.distance : .093;
+  };
+}
+
+function makeCape(surfaceRadius) {
   const rows = 12;
   const columns = 64;
   const points = [];
   const colors = [];
   const indices = [];
-  const ray = new THREE.Raycaster();
-  const binding = bindSurface(model, mesh, .15, .24);
-  const outward = new THREE.Vector3();
-  const origin = new THREE.Vector3();
-  const direction = new THREE.Vector3();
   const tint = new THREE.Color();
 
   for (let row = 0; row <= rows; row++) {
@@ -68,21 +77,16 @@ function makeCape(model, mesh) {
       const angle = opening + arc * (Math.PI * 2 - 2 * opening);
       const front = Math.cos(angle);
       const sides = Math.abs(Math.sin(angle));
-      const neck = .228 + .003 * front;
+      const neck = .215 + .0025 * front;
       const back = Math.max(0, -front);
-      const hem = .181 - .009 * Math.max(0, front) + .009 * back - .015 * back * sides
-        + .0030 * Math.cos(arc * Math.PI * 16);
+      // The back drapes lower beside the tail, with clearance over its root.
+      const tailClearance = THREE.MathUtils.smoothstep(back, .81, 1) * .021;
+      const hem = .167 + .022 * sides ** 5 - .004 * back * sides + tailClearance
+        + .0023 * Math.cos(arc * Math.PI * 16);
       const y = THREE.MathUtils.lerp(neck, hem, drop);
-      outward.set(Math.sin(angle), 0, front);
-      origin.set(centerX + outward.x * .45, y, outward.z * .45);
-      direction.copy(outward).negate();
-      ray.set(origin, direction);
-      const hit = ray.intersectObject(binding, false)[0];
-      // Sample the outer shoulder/torso surface and leave room for the existing idle pose.
-      const surface = hit ? .45 - hit.distance : .093;
-      const fold = (.5 + .5 * Math.cos(arc * Math.PI * 16 + .6 * drop)) * .006 * drop;
-      const radius = surface + .0105 + .006 * drop + fold + .003 * sides;
-      points.push(new THREE.Vector3(outward.x * radius, y - collarY, outward.z * radius));
+      const fold = (.5 + .5 * Math.cos(arc * Math.PI * 16 + .6 * drop)) * .004 * drop;
+      const radius = surfaceRadius(angle, y) + .009 + .005 * drop + fold + .002 * sides;
+      points.push(new THREE.Vector3(Math.sin(angle) * radius, y - collarY, front * radius));
       const shade = .93 + .062 * Math.cos(arc * Math.PI * 16 + .6 * drop) * drop;
       tint.setRGB(shade, shade, shade);
       colors.push(tint.r, tint.g, tint.b);
@@ -93,8 +97,6 @@ function makeCape(model, mesh) {
       }
     }
   }
-
-  binding.geometry.dispose();
 
   // Blend across the seam between shoulder and arm without pulling the fabric inside the bind surface.
   const smooth = points.map((point, i) => {
@@ -133,15 +135,87 @@ function makeCape(model, mesh) {
   const edgeAndBridge = mergeGeometries([edge, bridge]);
   edge.dispose();
   bridge.dispose();
-  cape.add(new THREE.Mesh(edgeAndBridge, matte(0xf5eddc)));
+  cape.add(new THREE.Mesh(edgeAndBridge, matte(0xefddb4)));
 
   const clasp = new THREE.ExtrudeGeometry(crescent(), {
     depth: .055, bevelEnabled: true, bevelThickness: .037, bevelSize: .024, bevelSegments: 2, steps: 1, curveSegments: 10,
   });
   clasp.scale(.027, .027, .027).translate(0, front.y - .002, front.z + .007);
-  cape.add(new THREE.Mesh(clasp, matte(0xcda966)));
+  cape.add(new THREE.Mesh(clasp, matte(0xd5b675)));
 
   return { cape, cloth };
+}
+
+function makePetalCollar(surfaceRadius) {
+  const positions = [], colors = [], indices = [];
+  const petals = 10, rows = 9, columns = 8;
+  const ivory = new THREE.Color(0xf4eadb), mist = new THREE.Color(0xb6cde3);
+  const shade = new THREE.Color();
+  for (let petal = 0; petal < petals; petal++) {
+    const angle = .23 + (petal + .5) * (Math.PI * 2 - .46) / petals;
+    const side = Math.abs(Math.sin(angle));
+    const back = Math.max(0, -Math.cos(angle));
+    const start = positions.length / 3;
+    for (let row = 0; row <= rows; row++) {
+      const t = row / rows;
+      const width = .318 * (.88 + .23 * Math.sin(t * Math.PI)) *
+        (1 - .97 * THREE.MathUtils.smoothstep(t, .65, 1));
+      for (let col = 0; col <= columns; col++) {
+        const u = col / columns * 2 - 1;
+        const theta = angle + u * width;
+        const cup = (1 - u * u) * Math.sin(t * Math.PI);
+        const y = .207 - t * (.038 - .015 * side - .012 * back) + .0025 * (1 - cup);
+        const r = surfaceRadius(theta, y) + .013 + .006 * cup;
+        positions.push(centerX + Math.sin(theta) * r, y, Math.cos(theta) * r);
+        shade.copy(petal % 3 === 0 ? mist : ivory).multiplyScalar(.89 + .11 * cup);
+        colors.push(shade.r, shade.g, shade.b);
+        if (row && col) {
+          const i = start + row * (columns + 1) + col;
+          const j = i - columns - 1;
+          indices.push(j - 1, j, i, j - 1, i, i - 1);
+        }
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const material = matte(0xffffff);
+  material.vertexColors = true;
+  const collar = new THREE.Mesh(geometry, material);
+  collar.name = 'Petal collar';
+  return collar;
+}
+
+function makeEarFlower(model, mesh) {
+  const flower = new THREE.Group();
+  flower.name = 'Ear flower';
+  const petals = [];
+  for (let i = 0; i < 5; i++) {
+    const angle = i * Math.PI * .4 + .14;
+    petals.push(new THREE.SphereGeometry(1, 10, 7).scale(.0050, .0074, .0023)
+      .translate(0, .0068, .0010).rotateZ(angle));
+  }
+  const bloom = mergeGeometries(petals);
+  for (const petal of petals) petal.dispose();
+  flower.add(new THREE.Mesh(bloom, matte(0xf0c8bd)));
+  const pollen = new THREE.SphereGeometry(1, 10, 7).scale(.0040, .0040, .0021).translate(0, 0, .0032);
+  flower.add(new THREE.Mesh(pollen, matte(0xe2c17a)));
+
+  const binding = bindSurface(model, mesh, .40, .48);
+  const front = new THREE.Vector3(0, 0, 1);
+  const ray = new THREE.Raycaster(new THREE.Vector3(.101, .452, .75), front.clone().negate());
+  const hit = ray.intersectObject(binding, false)[0];
+  binding.geometry.dispose();
+  if (hit) {
+    const normal = hit.face.normal.clone();
+    if (normal.z < 0) normal.negate();
+    flower.position.copy(hit.point).addScaledVector(normal, .0024);
+    flower.quaternion.setFromUnitVectors(front, normal);
+  }
+  return { flower, fitted: Boolean(hit) };
 }
 
 function makeMark(model, mesh) {
@@ -229,15 +303,26 @@ function fade(group, materials, value) {
 
 export function createMoonlight(model, rig) {
   const { mesh } = rig.feet[0];
-  const { cape, cloth } = makeCape(model, mesh);
+  const binding = bindSurface(model, mesh, .15, .24);
+  const surfaceRadius = radialSampler(binding);
+  const { cape, cloth } = makeCape(surfaceRadius);
+  const collar = makePetalCollar(surfaceRadius);
+  binding.geometry.dispose();
+  const { flower, fitted } = makeEarFlower(model, mesh);
   const { mark, update: updateMark } = makeMark(model, mesh);
-  model.add(cape);
+  model.add(cape, collar, flower);
   rig.groups.body[1].attach(cape);
+  rig.groups.body[1].attach(collar);
+  rig.groups.leftEar[0].attach(flower);
   mesh.add(mark);
   const initial = cape.position.clone();
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(rig.restWorld.get(rig.groups.body[1]).clone().invert());
   const capeMaterials = cape.children.map(part => part.material);
   const markMaterials = [mark.material];
+  const collarMaterials = [collar.material];
+  const flowerMaterials = flower.children.map(part => part.material);
+  let collarOpacity = 0;
+  let flowerOpacity = 0;
   let capeOpacity = 0;
   let markOpacity = 0;
 
@@ -246,7 +331,11 @@ export function createMoonlight(model, rig) {
       const next = THREE.MathUtils.damp(value, +target, 21, dt);
       return Math.abs(next - target) < .012 ? +target : next;
     };
-    capeOpacity = blend(capeOpacity, state.cape);
+    capeOpacity = blend(capeOpacity, state.cape && !state.collar && collarOpacity === 0);
+    collarOpacity = blend(collarOpacity, state.collar && capeOpacity === 0);
+    flowerOpacity = blend(flowerOpacity, state.flower && fitted);
+    fade(collar, collarMaterials, collarOpacity);
+    fade(flower, flowerMaterials, flowerOpacity);
     markOpacity = blend(markOpacity, state.mark);
     fade(cape, capeMaterials, capeOpacity);
     if (cape.visible) {
