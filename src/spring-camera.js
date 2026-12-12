@@ -34,15 +34,29 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   const floor = .16;
   const clearance = .135;
   let gesture = false;
-  orbit.addEventListener('start', () => { gesture = true; });
+  let locator;
+  orbit.addEventListener('start', () => {
+    gesture = true;
+    locator = undefined;
+  });
 
   function update(dt, starPosition) {
     if (starPosition) {
-      shift.subVectors(starPosition, followAnchor).multiplyScalar(1 - Math.exp(-dt * 5.5));
+      shift.subVectors(starPosition, followAnchor).multiplyScalar(1 - Math.exp(-dt * 10));
       followAnchor.add(shift);
       camera.position.add(shift);
       orbit.target.add(shift);
       orbit.cursor.copy(followAnchor);
+    }
+    if (locator) {
+      locator.elapsed += dt;
+      const t = Math.min(1, locator.elapsed / locator.duration);
+      const ease = t * t * (3 - 2 * t);
+      camera.position.lerpVectors(locator.from, locator.eye, ease);
+      camera.position.y += locator.arc * 4 * ease * (1 - ease);
+      orbit.target.lerpVectors(locator.look, locator.target, ease);
+      orbit.cursor.copy(starPosition ?? orbit.target);
+      if (t === 1) locator = undefined;
     }
     orbit.update(dt);
     proposed.copy(camera.position);
@@ -71,6 +85,7 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   }
 
   function reset() {
+    locator = undefined;
     // Flush pending drag damping before restoring the saved view.
     orbit.enableDamping = false;
     orbit.update();
@@ -82,6 +97,7 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   }
 
   function startFollowing(position) {
+    locator = undefined;
     orbit.enableDamping = false;
     orbit.update();
     followAnchor.copy(position);
@@ -93,23 +109,15 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
     previous.copy(camera.position);
   }
 
-  function focusMoon() {
-    if (moonBounds.isEmpty()) return;
-    orbit.enableDamping = false;
-    orbit.update();
-    moonBounds.getCenter(orbit.target);
-    camera.position.copy(orbit.target);
-    camera.position.x -= 1.30;
-    camera.position.y += .20;
-    camera.position.z += 3.12;
-    orbit.update();
-    orbit.enableDamping = true;
-    previous.copy(camera.position);
-    gesture = false;
+  function locate(target, eye) {
+    const distance = camera.position.distanceTo(eye);
+    locator = { from: camera.position.clone(), look: orbit.target.clone(), target, eye,
+      elapsed: 0, duration: distance > 7 ? 1.75 : .85, arc: distance > 7 ? 4.7 : 0 };
     onFirstMove();
   }
 
   function suspend() {
+    locator = undefined;
     const position = camera.position.clone();
     const target = orbit.target.clone();
     orbit.enableDamping = false;
@@ -124,7 +132,7 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   }
 
   return {
-    update, reset, suspend, focusMoon, startFollowing,
+    update, reset, suspend, locate, startFollowing,
     resume() { orbit.enabled = true; },
     dispose: () => orbit.dispose(),
   };

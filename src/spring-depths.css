@@ -259,3 +259,35 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
   .scene-bar { inset-inline: 10px; gap: 4px; }
   .scene-bar a, .scene-bar button { padding-inline: 7px; font-size: .72rem; }
 }
+
+#star-altitude {
+  position: absolute;
+  z-index: 1;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(57px, calc(env(safe-area-inset-bottom) + 34px));
+  display: none;
+  gap: 9px;
+  flex-direction: column;
+}
+#star-altitude button {
+  width: 53px;
+  height: 53px;
+  justify-content: center;
+  padding: 0;
+  color: #fff9e7;
+  background: #27465773;
+  border-color: #fff9e7aa;
+  font-size: 1.36rem;
+  touch-action: none;
+  user-select: none;
+}
+#star-altitude button:active { background: #344d60c9; }
+@media (any-pointer: coarse) { #star-altitude:not([hidden]) { display: flex; } }
+#find-apparition { white-space: nowrap; }
+#find-apparition:disabled { opacity: .55; }
+@media (max-width: 460px) {
+  .scene-bar { flex-wrap: wrap; justify-content: flex-end; }
+  .scene-bar a { margin-inline-end: auto; }
+  .scene-bar a, .scene-bar button { padding-inline: 7px; font-size: .72rem; }
+  #test-panel { top: calc(max(18px, env(safe-area-inset-top)) + 100px); max-height: calc(100% - 128px); }
+}

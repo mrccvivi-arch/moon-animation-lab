@@ -25,6 +25,7 @@ const gold = byId('gold');
 const micro = byId('motion');
 const reset = byId('reset');
 const findMoon = byId('find-moon');
+const findApparition = byId('find-apparition');
 const starMode = byId('star-mode');
 const caption = document.querySelector('.scene-caption');
 const hint = byId('camera-hint');
@@ -145,6 +146,8 @@ async function start() {
   const star = createSpringStar(scene, camera, gardenHeight, starObstacles, actor.position);
   let exploring = true;
   let queuedView;
+  let queuedLocator;
+  apparition.ready.then(ready => { findApparition.disabled = !ready; });
   view.startFollowing(star.position);
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
@@ -160,8 +163,7 @@ async function start() {
     starMode.setAttribute('aria-pressed', String(!exploring));
     if (exploring) view.startFollowing(star.position);
     else {
-      if (mode === 'moon') view.focusMoon();
-      else view.reset();
+      view.reset();
       companion?.greet('welcome');
     }
     renderer.domElement.focus({ preventScroll: true });
@@ -173,10 +175,32 @@ async function start() {
       apparition.close();
     }
   }
-  const showMoon = () => switchView('moon');
+  function locateCharacter(human) {
+    if (apparition.active()) {
+      queuedLocator = human;
+      apparition.close();
+      return;
+    }
+    const target = human ? apparition.portraitPosition.clone().add(new THREE.Vector3(0, 1.69, 0))
+      : moonBounds.getCenter(new THREE.Vector3());
+    const eye = target.clone().add(human ? new THREE.Vector3(1.05, .65, 5.25)
+      : new THREE.Vector3(-1.30, .28, 3.3));
+    const focusCharacter = () => view.locate(target, eye);
+    if (exploring) {
+      const destination = target.clone();
+      destination.x += human ? 1.25 : -.62;
+      destination.y = human ? .85 : 1.04;
+      destination.z += human ? 2.55 : 1.38;
+      star.guideTo(destination, focusCharacter);
+    } else focusCharacter();
+    renderer.domElement.focus({ preventScroll: true });
+  }
+  const showMoon = () => locateCharacter(false);
+  const showApparition = () => locateCharacter(true);
   const toggleMode = () => switchView(exploring ? 'observe' : 'explore');
   reset.addEventListener('click', resetView);
   findMoon.addEventListener('click', showMoon);
+  findApparition.addEventListener('click', showApparition);
   starMode.addEventListener('click', toggleMode);
   resize();
 
@@ -215,6 +239,10 @@ async function start() {
       applyView(queuedView);
       queuedView = undefined;
     }
+    if (queuedLocator !== undefined && !apparition.active()) {
+      locateCharacter(queuedLocator);
+      queuedLocator = undefined;
+    }
     star.update(dt, Boolean(moon) && exploring && !apparition.active(), () => companion.greet('approach'));
     moon?.(dt, gust, elapsed);
     if (wardrobe) moonlight(elapsed, wardrobe.state);
@@ -249,6 +277,7 @@ async function start() {
     observer.disconnect();
     reset.removeEventListener('click', resetView);
     findMoon.removeEventListener('click', showMoon);
+    findApparition.removeEventListener('click', showApparition);
     starMode.removeEventListener('click', toggleMode);
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pageshow', resume);

@@ -13,6 +13,7 @@
       <a href="../">← 返回动画实验室</a>
       <button id="star-mode" type="button" aria-pressed="false">自由观景</button>
       <button id="find-moon" type="button" disabled>找到三维月</button>
+      <button id="find-apparition" type="button" disabled>找到人形月</button>
       <button id="panel-toggle" aria-controls="test-panel" aria-expanded="false">测试面板</button>
     </header>
     <div class="scene-caption">
@@ -20,11 +21,16 @@
       <p id="camera-hint">拖动旋转 · 双指缩放和平移</p>
     </div>
     <div id="star-joystick" aria-hidden="true" hidden><span></span></div>
+    <div id="star-altitude" hidden>
+      <button type="button" data-lift="1" aria-label="上升">↑</button>
+      <button type="button" data-lift="-1" aria-label="下降">↓</button>
+    </div>
     <p id="star-hint" role="status"></p>
     <div id="moon-dialogue" role="status" aria-live="polite"></div>
     <div id="moon-touch-light" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <section id="test-panel" aria-label="场景测试" hidden>
       <button id="reset">重置视角</button>
+      <label class="apparition-slider">小星星速度 <input id="star-speed" type="range" min="3.1" max="8" step=".1" value="5.9"></label>
       <label><input id="breeze" type="checkbox" checked> 微风</label>
       <label><input id="petals" type="checkbox" checked> 花瓣</label>
       <label><input id="gold" type="checkbox" checked> 金色微粒</label>

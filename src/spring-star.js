@@ -9,6 +9,11 @@ const keysFor = {
 
 export function createSpringStar(scene, camera, surface, obstacles, moon) {
   const joystick = document.getElementById('star-joystick');
+  const altitude = document.getElementById('star-altitude');
+  const speed = document.getElementById('star-speed');
+  const heldLift = new Map();
+  const upperLimit = 7.5;
+  let route;
   const thumb = joystick.firstElementChild;
   const message = document.getElementById('star-hint');
   const controller = new AbortController();
@@ -53,7 +58,7 @@ export function createSpringStar(scene, camera, surface, obstacles, moon) {
   texture.colorSpace = THREE.SRGBColorSpace;
   const material = new THREE.SpriteMaterial({ map: texture, depthWrite: false, toneMapped: false });
   const star = new THREE.Sprite(material);
-  star.scale.setScalar(.54);
+  star.scale.setScalar(.648);
   group.add(star);
   const dust = Array.from({ length: 12 }, () => {
     const sprite = new THREE.Sprite(material.clone());
@@ -70,13 +75,15 @@ export function createSpringStar(scene, camera, surface, obstacles, moon) {
 
   function clearInput() {
     keys.clear();
+    heldLift.clear();
+    route = undefined;
     pointer = undefined;
     stick.set(0, 0);
     thumb.style.translate = '';
   }
 
   function keyDown(event) {
-    if (!enabled || !(event.code in keysFor) || event.metaKey || event.ctrlKey || event.altKey
+    if (!enabled || !(event.code in keysFor || ['Space', 'ShiftLeft', 'ShiftRight'].includes(event.code)) || event.metaKey || event.ctrlKey || event.altKey
       || event.target.closest?.('input, select, textarea, button, a, [contenteditable]')) return;
     event.preventDefault();
     keys.add(event.code);
@@ -110,25 +117,39 @@ export function createSpringStar(scene, camera, surface, obstacles, moon) {
     }, options);
   }
 
+  for (const button of altitude.querySelectorAll('button')) {
+    button.addEventListener('pointerdown', event => {
+      if (!enabled || event.button !== 0) return;
+      event.preventDefault();
+      heldLift.set(event.pointerId, Number(button.dataset.lift));
+      button.setPointerCapture(event.pointerId);
+    }, options);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      button.addEventListener(type, event => heldLift.delete(event.pointerId), options);
+    }
+  }
+
   function active(value) {
     if (value !== enabled) {
       enabled = value;
       clearInput();
       velocity.set(0, 0, 0);
       group.visible = value;
-      joystick.hidden = !value;
+      joystick.hidden = altitude.hidden = !value;
       message.classList.toggle('visible', value && age < hintUntil);
     }
   }
 
   function near() {
-    return Math.hypot(position.x - moon.x, position.z - moon.z) <= 1.86;
+    return Math.hypot(position.x - moon.x, position.z - moon.z) <= 1.86 && Math.abs(position.y - moon.y - .65) <= 1.65;
   }
 
-  function tryMove(x, z) {
-    candidate.set(x, position.y, z);
+  const floorAt = (x, z) => (surface(x, z) ?? .025) + .21;
+
+  function tryMove(x, y, z) {
     if (((x + 1.7) / 13.4) ** 2 + ((z - .15) / 11.7) ** 2 > 1) return false;
-    if (Math.hypot(x - moon.x, z - moon.z) < .63) return false;
+    if (y < moon.y + 1.64 && Math.hypot(x - moon.x, z - moon.z) < .63) return false;
+    candidate.set(x, y, z);
     direction.subVectors(candidate, position);
     const distance = direction.length();
     if (distance < 1e-5) return false;
@@ -136,9 +157,33 @@ export function createSpringStar(scene, camera, surface, obstacles, moon) {
     ray.far = distance + .15;
     hits.length = 0;
     if (ray.intersectObjects(obstacles, false, hits).length) return false;
-    position.x = x;
-    position.z = z;
+    position.copy(candidate);
     return true;
+  }
+
+  function guideTo(destination, arrived) {
+    clearInput();
+    velocity.set(0, 0, 0);
+    const end = destination.clone();
+    end.y = Math.max(end.y, floorAt(end.x, end.z) + .25);
+    const cruise = Math.max(6.7, position.y, end.y);
+    route = { legs: [position.clone().setY(cruise), end.clone().setY(cruise), end], arrived };
+  }
+
+  function followRoute(dt) {
+    const target = route.legs[0];
+    direction.subVectors(target, position);
+    const distance = direction.length();
+    position.addScaledVector(direction, distance > 0 ? Math.min(1, dt * 9 / distance) : 0);
+    if (distance <= dt * 9) {
+      route.legs.shift();
+      if (!route.legs.length) {
+        const { arrived } = route;
+        route = undefined;
+        arrived();
+      }
+    }
+    return distance > 0;
   }
 
   function update(dt, available, onApproach) {
@@ -150,24 +195,40 @@ export function createSpringStar(scene, camera, surface, obstacles, moon) {
     else if (!introduced && previousAge < 3 && age >= 3 && !welcomed) hint('去月的身边看看吧。', 4);
     input.copy(stick);
     for (const code of keys) {
-      const [x, y] = keysFor[code];
+      const [x, y] = keysFor[code] ?? [0, 0];
       input.x += x;
       input.y += y;
     }
-    input.clampLength(0, 1);
+    input.clampLength(0, 1).multiplyScalar(input.length() ** .5);
+    let up = keys.has('Space');
+    let down = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    for (const value of heldLift.values()) {
+      up ||= value === 1;
+      down ||= value === -1;
+    }
+    const lift = Number(up) - Number(down);
+    if (lift || input.lengthSq()) route = undefined;
     camera.getWorldDirection(forward);
     forward.y = 0;
     forward.normalize();
     right.set(-forward.z, 0, forward.x);
-    desired.copy(forward).multiplyScalar(input.y * 3.1).addScaledVector(right, input.x * 3.1);
-    velocity.lerp(desired, 1 - Math.exp(-dt * (input.lengthSq() ? 7 : 10)));
+    desired.copy(forward).multiplyScalar(input.y * speed.valueAsNumber).addScaledVector(right, input.x * speed.valueAsNumber);
+    velocity.lerp(desired, 1 - Math.exp(-dt * (input.lengthSq() ? 13 : 25)));
+    if (!input.lengthSq() && velocity.lengthSq() < .009) velocity.set(0, 0, 0);
     const x = position.x + velocity.x * dt, z = position.z + velocity.z * dt;
-    const advanced = tryMove(x, z) || tryMove(x, position.z) || tryMove(position.x, z);
+    const vertical = lift ? THREE.MathUtils.clamp(position.y + lift * dt * 3.35, floorAt(position.x, position.z), upperLimit) : position.y;
+    const step = (nextX, nextZ) => {
+      if (nextX === position.x && nextZ === position.z) return false;
+      const floor = floorAt(nextX, nextZ);
+      if (floor > vertical + .11) return false;
+      return tryMove(nextX, Math.max(vertical, floor), nextZ);
+    };
+    const advanced = route ? followRoute(dt)
+      : step(x, z) || step(x, position.z) || step(position.x, z) || tryMove(position.x, vertical, position.z);
     moved ||= advanced;
-    if (advanced) position.y = THREE.MathUtils.damp(position.y, (surface(position.x, position.z) ?? .025) + .52, 8, dt);
-    else if (velocity.lengthSq() > .08) velocity.multiplyScalar(.75);
+    if (!advanced && velocity.lengthSq() > .08) velocity.multiplyScalar(.75);
     star.position.copy(position);
-    star.position.y += Math.sin(age * 2.45) * (reduced.matches ? .024 : .064);
+    star.position.y += Math.sin(age * 2.45) * (reduced.matches ? .014 : .035);
 
     if (!welcomed && moved && near()) {
       welcomed = true;
@@ -177,20 +238,21 @@ export function createSpringStar(scene, camera, surface, obstacles, moon) {
       onApproach();
     }
     message.classList.toggle('visible', age < hintUntil);
-    if (advanced && velocity.lengthSq() > .75 && age >= nextDust && !reduced.matches) {
+    if (advanced && (velocity.lengthSq() > .75 || lift || route) && age >= nextDust && !reduced.matches) {
       const speck = dust[dustIndex++ % dust.length];
       speck.born = age;
       speck.sprite.position.copy(star.position).addScaledVector(velocity, -.07);
-      speck.sprite.position.x += (Math.random() - .5) * .18;
-      speck.sprite.position.y += (Math.random() - .5) * .16;
-      nextDust = age + .083;
+      speck.sprite.position.y -= lift * .14;
+      speck.sprite.position.x += (Math.random() - .5) * .085;
+      speck.sprite.position.y += (Math.random() - .5) * .075;
+      nextDust = age + .044;
     }
     for (const { sprite, born } of dust) {
-      const life = 1 - (age - born) / .47;
+      const life = 1 - (age - born) / .32;
       sprite.visible = life > 0;
       if (sprite.visible) {
         sprite.position.y += dt * .13;
-        sprite.material.opacity = life * .74;
+        sprite.material.opacity = life * .68;
         sprite.scale.setScalar(.13 * life + .035);
       }
     }
@@ -203,5 +265,5 @@ export function createSpringStar(scene, camera, surface, obstacles, moon) {
   }
 
   group.visible = false;
-  return { position, near, update, hintNear, clearInput, dispose: () => controller.abort() };
+  return { position, near, update, hintNear, clearInput, guideTo, dispose: () => controller.abort() };
 }

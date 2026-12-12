@@ -197,6 +197,14 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
   const atmosphere = createAtmosphere(root);
   const hitCenter = new THREE.Sphere(root.position.clone().add(new THREE.Vector3(0,.56,0)), .39);
   const feet = root.position.clone().add(new THREE.Vector3(0,.02,0));
+  const portraitHeight = 3.65;
+  const worldPortrait = new THREE.Group();
+  worldPortrait.name = 'Moon portrait on the far bank';
+  worldPortrait.position.copy(feet);
+  worldPortrait.position.x += .66;
+  worldPortrait.position.y = (groundHeight(worldPortrait.position.x, z) ?? feet.y) + .035;
+  scene.add(worldPortrait);
+  const worldPoses = {};
   const dreamCamera = camera.clone();
   const viewingEye = new THREE.Vector3(-8.20, 3.45, 11.80);
   const viewingTarget = new THREE.Vector3(-8.60, 1.69, 1.70);
@@ -213,16 +221,32 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
   let tap;
   const pointers = new Set();
 
-  Promise.all(poses.map(key => loadPortrait(key, art))).then(results => {
+  const ready = Promise.all(poses.map(key => loadPortrait(key, art))).then(results => {
     if (controller.signal.aborted) return;
     for (const [i, key] of poses.entries()) {
       loaded[key] = results[i].image;
       buttons[key].disabled = !loaded[key];
+      const image = loaded[key];
+      if (!image) continue;
+      const texture = new THREE.Texture(image);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+      const width = portraitHeight * image.naturalWidth / image.naturalHeight;
+      const geometry = new THREE.PlaneGeometry(width, portraitHeight);
+      geometry.translate(width * (.5 - shoe[key][0]), portraitHeight * (shoe[key][1] - .5), 0);
+      const portrait = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+        map: texture, transparent: true, alphaTest: .055, depthWrite: false,
+        toneMapped: false,
+      }));
+      portrait.visible = false;
+      worldPoses[key] = portrait;
+      worldPortrait.add(portrait);
     }
     root.visible = poses.some(key => Boolean(loaded[key]));
     info.textContent = results.every(result => result.image)
       ? '轻触对岸蓝白花，再点可切换姿态。'
       : results.map((result,i) => poses[i].toUpperCase() + ' ' + (result.error ?? '已载入')).join(' · ');
+    return root.visible;
   });
 
   function blocked(start, end) {
@@ -327,7 +351,15 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
     age += dt;
     dream = THREE.MathUtils.damp(dream, mode === 'idle' || mode === 'return' ? 0 : 1, 3.4, dt);
     if (root.visible) atmosphere(time, age, dream, gust, glow.valueAsNumber / 100, selected === 'b', count);
-    if (mode === 'idle') return camera;
+    const worldPose = lastPose ?? (loaded.a ? 'a' : 'b');
+    for (const key of poses) {
+      if (worldPoses[key]) worldPoses[key].visible = mode === 'idle' && worldPose === key;
+    }
+    if (mode === 'idle') {
+      worldPortrait.rotation.y = Math.atan2(camera.position.x - worldPortrait.position.x,
+        camera.position.z - worldPortrait.position.z);
+      return camera;
+    }
     if (mode === 'shown' && auto.checked && loaded.a && loaded.b && age >= interval.valueAsNumber) {
       open(selected === 'a' ? 'b' : 'a');
     }
@@ -404,5 +436,5 @@ export function createSpringApparition(scene, canvas, camera, view, solids, moon
     return dreamCamera;
   }
 
-  return { update, close, active: () => mode !== 'idle', dispose: () => controller.abort() };
+  return { update, close, ready, portraitPosition: worldPortrait.position, active: () => mode !== 'idle', dispose: () => controller.abort() };
 }
