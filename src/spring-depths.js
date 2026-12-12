@@ -46,8 +46,8 @@ function dispose(root) {
 
 async function start() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xd8e9f3);
-  scene.fog = new THREE.FogExp2(0xd5e5ed, .048);
+  scene.background = new THREE.Color(0xdbe7f5);
+  scene.fog = new THREE.FogExp2(0xdbe7f5, .032);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.45));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -55,8 +55,8 @@ async function start() {
   stage.append(renderer.domElement);
   const camera = new THREE.PerspectiveCamera(34, 1, .035, 90);
 
-  const sky = new THREE.HemisphereLight(0xfffbf6, 0xc0d4ca, 1.57);
-  const sun = new THREE.DirectionalLight(0xffeed8, 2.02);
+  const sky = new THREE.HemisphereLight(0xfffbf6, 0xd1d9e5, 1.49);
+  const sun = new THREE.DirectionalLight(0xfff0df, 1.91);
   sun.position.set(-3, 7, 4);
   const fill = new THREE.DirectionalLight(0xfffbf4, .73);
   fill.position.set(4, 1.6, 5);

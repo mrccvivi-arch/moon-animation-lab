@@ -3,22 +3,22 @@ import { batch, groveTrees, rockGeometry, viewingStoneGeometry } from './spring-
 import { springWater } from './spring-water.js';
 
 export const stone = { x: 1.65, y: .51, z: 1.15 };
-const fall = { x: -2.10, z: -3.24 };
+const fall = { x: -3.60, z: -8.61, height: 3.53 };
 const palette = {
-  grass: [0x819787, 0x688779, 0x9eaa88, 0x6d896d, 0x53735e],
-  moss: [0x728d6c, 0x90a483, 0x677f68, 0xa0ad90],
-  rock: [0xa2ada9, 0x7b9292, 0x536e76, 0x879a99],
-  flowers: [0x4679bd, 0x85a7de, 0xf2e7ce, 0xeff0de],
+  grass: [0x98a9c5, 0x8fa3c2, 0xa7b7cd, 0x8399b8, 0x788dab],
+  leaves: [0x6384b5, 0x7f9ac2, 0x96afd3, 0x5974a1],
+  rock: [0x9ba7bc, 0x7f8fa9, 0x586d8b, 0xb2bed1],
+  flowers: [0x3f69ab, 0x5684c4, 0x8eaee0, 0xf2ebdd],
 };
-const poolCenter = { x: -.85, z: .30 };
+const pool = { x: -2.65, z: -2.48, rx: 7.3, rz: 8.9 };
 
 function shore(angle) {
   return 1 + .09 * Math.cos(angle * 3 + .51) + .07 * Math.sin(angle * 5);
 }
 
 function poolDistance(x, z) {
-  const u = (x - poolCenter.x) / 4.5;
-  const v = (z - poolCenter.z) / 5.5;
+  const u = (x - pool.x) / pool.rx;
+  const v = (z - pool.z) / pool.rz;
   return Math.hypot(u, v) / shore(Math.atan2(v, u));
 }
 
@@ -27,8 +27,8 @@ function poolGeometry() {
   for (let i = 0; i < 96; i++) {
     const angle = i * Math.PI / 48;
     const radius = shore(angle);
-    const x = poolCenter.x + Math.cos(angle) * 4.5 * radius;
-    const z = poolCenter.z + Math.sin(angle) * 5.5 * radius;
+    const x = pool.x + Math.cos(angle) * pool.rx * radius;
+    const z = pool.z + Math.sin(angle) * pool.rz * radius;
     if (i === 0) outline.moveTo(x, -z);
     else outline.lineTo(x, -z);
   }
@@ -47,49 +47,92 @@ export function createLandscape(scene) {
   const random = THREE.MathUtils.seededRandom;
   random(60749);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 130), new THREE.MeshLambertMaterial({ color: 0x7c9481 }));
-  ground.rotation.x = -Math.PI / 2;
-  root.add(ground);
+  const groundGeometry = new THREE.PlaneGeometry(130, 130, 52, 52);
+  groundGeometry.rotateX(-Math.PI / 2);
+  const surface = groundGeometry.attributes.position;
+  const groundColors = new Float32Array(surface.count * 3);
+  const shade = new THREE.Color();
+  const groundDeep = new THREE.Color(0x899fbe);
+  const groundLight = new THREE.Color(0xa8b7ce);
+  for (let i = 0; i < surface.count; i++) {
+    const x = surface.getX(i);
+    const z = surface.getZ(i);
+    const variation = .60 + .22 * Math.sin(x * .36 + z * .20) * Math.cos(z * .45 - x * .18);
+    shade.copy(groundDeep).lerp(groundLight, variation).toArray(groundColors, i * 3);
+  }
+  groundGeometry.setAttribute('color', new THREE.BufferAttribute(groundColors, 3));
+  root.add(new THREE.Mesh(groundGeometry, new THREE.MeshLambertMaterial({ vertexColors: true })));
 
   const material = new THREE.MeshLambertMaterial({ flatShading: true });
   const shape = new THREE.IcosahedronGeometry(1, 1);
   const hills = [
-    [-8.5,-10, 5.5, 4.7, 5], [1,-13, 7, 5.7, 5], [9,-10, 6, 5.4, 5],
-    [-8,-4, 3.4, 3.1, 3], [7,-4, 4, 3.2, 5],
-    [4.55, 2.3, 2.87, .30, 4.4], [4.25, 5.0, 3, .23, 2.8], [3.32, 1.45, 2.05, .43, 1.80], [-5.4, 4, 2, .2, 3],
+    [-11.5,-8.0, 4.8, .83, 5.2], [-10.0,2.9, 3.5, .55, 3.8], [-5.8,7.7, 4.0, .35, 3.7],
+    [7.65,-5.9, 5.6, .91, 6.5], [9.5,3.6, 5.8, .66, 4.5],
+    [4.55, 2.3, 2.87, .30, 4.4], [4.25, 5.0, 3, .23, 2.8], [3.32, 1.45, 2.05, .43, 1.80],
   ];
   const banks = batch(root, shape, material, palette.grass, hills.map(([x,z,sx,sy,sz], i) => ({
     at: [x, -.05, z], scale: [sx, sy, sz], rotation: [0, i < 5 ? i * .4 : 0, 0], tint: i + 1,
   })));
 
+  // Low, well-separated silhouettes carry the horizon around the viewing arc.
+  const horizon = [
+    [-29,-8,13,5.7,9], [-22,-17,9,4.1,9], [-16,-25,14,7.2,11], [-5,-32,13,6.4,10],
+    [9,-32,14,7.7,12], [20,-24,12,7.1,11], [28,-16,13,6.5,9], [31,-4,12,5.6,8],
+    [33,9,12,4.0,12], [-31,8,12,4.1,10],
+    [-16,-13,7,1.7,5], [-6,-17,9,1.9,4], [8,-16,10,2.5,5], [15,-9,6,1.2,4],
+  ];
+  const distantHills = batch(root, shape, material, [0x819bca, 0x94abd1, 0xa2b5d7, 0x738dbb], horizon.map(([x,z,sx,sy,sz], i) => ({
+    at: [x, -.42, z], scale: [sx, sy, sz], rotation: [0, i * .67, 0], tint: i,
+  })));
+  const surfaceProbe = new THREE.Raycaster();
+  const probeOrigin = new THREE.Vector3();
+  const down = new THREE.Vector3(0, -1, 0);
+  const distantCrowns = [], distantTrunks = [];
+  const distantSurfaces = [banks, distantHills];
+  root.updateMatrixWorld(true);
+  for (let i = 0; i < 26; i++) {
+    const angle = -.54 + i * .144;
+    const distance = 16.8 + (i % 4) * 1.75;
+    const x = Math.cos(angle) * distance;
+    const z = -Math.sin(angle) * distance - 3.3;
+    surfaceProbe.set(probeOrigin.set(x, 9, z), down);
+    const groundY = surfaceProbe.intersectObjects(distantSurfaces, false)[0]?.point.y ?? 0;
+    const height = 1.17 + (i % 5) * .28;
+    distantTrunks.push({ at: [x, groundY + height * .42, z],
+      scale: [.095, height, .095], rotation: [0, angle, 0], tint: i });
+    for (let j = 0; j < 3; j++) {
+      distantCrowns.push({ at: [x + (j - 1) * .48, groundY + height * (1.05 + .21 * (j === 1)), z + .18 * j],
+        scale: [.61, height * .35, .59], rotation: [0, angle, (j - 1) * -.27], tint: i + j });
+    }
+  }
+  const distantBranches = batch(root, new THREE.CylinderGeometry(.53, 1, 1, 5), material, [0x7584a1], distantTrunks);
+  const distantGrove = batch(root, shape, material, [0x4f70a4, 0x6487ba, 0x7599c9, 0x819fca], distantCrowns);
+
   const ridge = [
-    [-5.6,-4.7,1.85,3.15,1.12], [-4.6,-4.6,1.27,3.83,1.25], [-3.58,-4.45,1.6,4.82,1.3],
-    [-2.24,-4.36,1.42,4.22,1.2], [-.92,-4.48,1.41,4.56,1.27], [.35,-4.65,1.35,3.42,1.38],
-    [1.51,-4.89,1.49,2.85,1.21], [3.05,-5.22,1.81,2.04,1.37], [-6.8,-5.2,2.13,2.74,1.69],
+    [-7.1,-10.60,1.38,1.36,1.18], [-5.89,-9.95,1.20,2.55,1.17], [-4.78,-9.68,1.37,3.57,1.38],
+    [-3.61,-9.57,1.29,3.68,1.51], [-2.53,-9.92,1.36,3.32,1.26], [-1.38,-10.03,1.48,2.26,1.16],
+    [-.25,-10.67,1.43,1.31,1.17],
   ];
   const cliff = batch(root, rockGeometry(true), material, palette.rock, ridge.map(([x,z,sx,sy,sz], i) => ({
-    at: [x, -.13, z], scale: [sx, sy, sz], rotation: [0, (random() - .5) * .5, 0], tint: [1,2,1,2,0,1,3,1,2][i],
+    at: [x, -.13, z], scale: [sx, sy, sz], rotation: [0, (random() - .5) * .5, 0], tint: [0,1,0,2,1,0,3][i],
   })));
 
   const pebbles = [], greenery = [], stalks = [], flowers = [], centers = [];
   for (let i = 0; i < 43; i++) {
     const angle = i * .94;
     const range = shore(angle) * (.91 + random() * .17);
-    const x = poolCenter.x + Math.cos(angle) * 4.5 * range;
-    const z = poolCenter.z + Math.sin(angle) * 5.5 * range;
+    const x = pool.x + Math.cos(angle) * pool.rx * range;
+    const z = pool.z + Math.sin(angle) * pool.rz * range;
     const size = .10 + random() ** 1.8 * .63;
     pebbles.push({ at: [x, -.05, z], scale: [size * 1.4, size * .61, size], rotation: [0, angle, 0], tint: i });
   }
   root.updateMatrixWorld(true);
-  const surfaceProbe = new THREE.Raycaster();
-  const probeOrigin = new THREE.Vector3();
-  const down = new THREE.Vector3(0, -1, 0);
   const instance = new THREE.Matrix4();
   const normalMatrix = new THREE.Matrix3();
   const normal = new THREE.Vector3();
   for (const [x,z,sx, , sz] of ridge) {
-    for (let i = 0; i < 12; i++) {
-      const size = .12 + random() * .31;
+    for (let i = 0; i < 5; i++) {
+      const size = .085 + random() * .19;
       surfaceProbe.set(probeOrigin.set(x + (random() - .5) * sx * 1.6, 7, z + (random() - .4) * sz * 1.5), down);
       const hit = surfaceProbe.intersectObject(cliff, false)[0];
       if (!hit || hit.point.y < .24) continue;
@@ -97,7 +140,7 @@ export function createLandscape(scene) {
       normal.copy(hit.face.normal).applyNormalMatrix(normalMatrix.getNormalMatrix(instance));
       if (normal.y < .28) continue;
       hit.point.addScaledVector(normal, -.018);
-      greenery.push({ at: hit.point.toArray(), scale: [size * 1.60, size * .26, size],
+      greenery.push({ at: hit.point.toArray(), scale: [size * .78, size * .22, size * 1.16],
         direction: normal.clone(), tint: i });
     }
   }
@@ -109,21 +152,21 @@ export function createLandscape(scene) {
       .43 * Math.sqrt(Math.max(0, 1 - lap)) - .06);
   }
 
-  const clumps = [[-4.8,2.8], [3.7,2.2], [3.6,4.2], [-4.7,4.7], [4.7,-1.2], [3.7,-3.8], [-5.1,-1.4], [2.75,4.5]];
+  const clumps = [[-8.9,1.8], [3.7,2.2], [3.6,4.2], [-7.7,4.7], [4.8,-1.2], [4.9,-4.8], [-9.6,-3.4], [2.75,4.5]];
   for (let i = 0; i < 570; i++) {
     const nearMoon = i >= 550;
     const [cx,cz] = nearMoon ? [2.74, 1.88] : clumps[i % clumps.length];
     const x = cx + (random() - .5) * (nearMoon ? .69 : 2.9);
     const z = cz + (random() - .5) * (nearMoon ? .52 : 2.4);
-    const surface = bankHeight(x, z);
-    if ((poolDistance(x,z) < .98 && surface < .05) ||
+    const groundY = bankHeight(x, z);
+    if ((poolDistance(x,z) < .98 && groundY < .05) ||
       Math.hypot((x - stone.x) / 1.28, (z - stone.z) / .93) < 1) continue;
-    const height = .10 + random() ** 2 * .42;
-    const y = Math.max(.014, surface);
-    stalks.push({ at: [x, y + height / 2, z], scale: [.018 + random() * .023, height, .013],
+    const height = .07 + random() ** 2 * .27;
+    const y = Math.max(.014, groundY);
+    stalks.push({ at: [x, y + height / 2, z], scale: [.016 + random() * .018, height * .57, .012],
       rotation: [random() * .5, random() * 6, random() * .61 - .3], tint: i });
     if (i % (nearMoon ? 2 : 4) !== 0) continue;
-    const size = .027 + random() * .027;
+    const size = .033 + random() * .039;
     centers.push({ at: [x, y + height, z], scale: [size * .5, size * .27, size * .5], rotation: [0, 0, 0], tint: i });
     for (let j = 0; j < 5; j++) {
       const angle = j * Math.PI * .4;
@@ -131,28 +174,59 @@ export function createLandscape(scene) {
         scale: [size * .64, size * .27, size], rotation: [.2, angle, .24], tint: Math.floor(i / (nearMoon ? 2 : 4)) % 4 });
     }
   }
-  const shoreRocks = batch(root, rockGeometry(), material, palette.rock, pebbles);
-  batch(root, shape, material, palette.moss, greenery);
-  batch(root, new THREE.ConeGeometry(1, 1, 3), material, palette.grass, stalks);
-  batch(root, shape, material, palette.flowers, flowers);
-  batch(root, shape, material, [0xd9b376], centers);
+  const flowerPatches = [[2.77,1.75], [2.26,2.27], [3.15,3.48], [3.44,4.58], [4.35,.62], [-8.33,4.24]];
+  for (const [patch, [cx, cz]] of flowerPatches.entries()) {
+    for (let i = 0; i < 12; i++) {
+      const angle = i * 2.399;
+      const radius = .085 + random() * .45;
+      const x = cx + Math.cos(angle) * radius;
+      const z = cz + Math.sin(angle) * radius;
+      const groundY = bankHeight(x, z);
+      if ((poolDistance(x,z) < 1 && groundY < .055) ||
+        Math.hypot((x - stone.x) / 1.35, (z - stone.z) / .98) < 1) continue;
+      const height = .11 + random() * .19;
+      const y = Math.max(.012, groundY) + height;
+      const size = .041 + random() * .05;
+      stalks.push({ at: [x, y - height * .5, z], scale: [.008, height * .59, .007],
+        rotation: [0, angle, 0], tint: i });
+      centers.push({ at: [x, y, z], scale: [size * .48, size * .30, size * .48], rotation: [0, 0, 0], tint: i });
+      for (let j = 0; j < 5; j++) {
+        const ray = angle + j * Math.PI * .4;
+        flowers.push({ at: [x + Math.sin(ray) * size, y, z + Math.cos(ray) * size],
+          scale: [size * .65, size * .30, size], rotation: [.28, ray, .18], tint: i % 6 === 0 ? 3 : (patch + i) % 3 });
+      }
+      if (i % 4 === 0) {
+        greenery.push({ at: [x, y - height * .72, z], scale: [size * 1.05, size * .26, size * 2.38],
+          rotation: [-.38, angle, .14], tint: i + patch });
+      }
+    }
+  }
 
-  const seat = new THREE.Mesh(viewingStoneGeometry(), new THREE.MeshStandardMaterial({ color: 0xa4a9a4, roughness: .87 }));
+  const shoreRocks = batch(root, rockGeometry(), material, palette.rock, pebbles);
+  batch(root, shape, material, palette.leaves, greenery);
+  batch(root, shape, material, palette.leaves, stalks);
+  batch(root, shape, material, palette.flowers, flowers);
+  batch(root, shape, material, [0xdab777], centers);
+
+  const seat = new THREE.Mesh(viewingStoneGeometry(), new THREE.MeshStandardMaterial({ color: 0xa3adbf, roughness: .87 }));
   seat.position.set(stone.x, -.015, stone.z);
   seat.scale.set(1.42, stone.y + .015, 1.06);
   seat.rotation.y = -.18;
   root.add(seat);
 
   const trees = groveTrees(root, random, [
-    { x: -5.5, z: -2.8, size: .49 },
-    { x: -4.92, z: 1.0, size: .39 },
-    { x: -.8, z: -6.75, size: .62 },
-    { x: 2.8, z: -5.5, size: .49 },
-    { x: 4.82, z: -2.7, size: .51 },
-    { x: 6.15, z: -.48, size: .55 },
-    { x: 7.8, z: -7.7, size: .49 },
-    { x: -7.5, z: -7.1, size: .51 },
+    { x: -8.9, z: -5.6, size: .48 },
+    { x: -10.6, z: .3, size: .47 },
+    { x: -7.3, z: -13.1, size: .49 },
+    { x: .9, z: -12.2, size: .43 },
+    { x: 4.8, z: -7.0, size: .51 },
+    { x: 6.85, z: -2.3, size: .50 },
+    { x: 10.7, z: -8.2, size: .47 },
+    { x: 3.5, z: -15, size: .43 },
   ]);
   root.updateMatrixWorld(true);
-  return { water: springWater(root, poolGeometry(), fall), solids: [banks, cliff, shoreRocks, seat, ...trees] };
+  return {
+    water: springWater(root, poolGeometry(), fall, pool),
+    solids: [banks, cliff, shoreRocks, seat, distantHills, distantBranches, distantGrove, ...trees],
+  };
 }

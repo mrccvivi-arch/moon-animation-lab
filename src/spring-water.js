@@ -37,14 +37,14 @@ function waterMaterial(fragment, transparent = false, helpers = "") {
 }
 
 
-export function springWater(root, pool, fall) {
+export function springWater(root, pool, fall, bounds) {
   const curtain = new THREE.PlaneGeometry(1, 1, 10, 14);
   const points = curtain.attributes.position;
   const uv = curtain.attributes.uv;
   for (let i = 0; i < points.count; i++) {
     const u = uv.getX(i) - .5, v = uv.getY(i);
     const width = (2.16 - .83 * v + .5 * Math.exp(-v * 13)) * 1.3;
-    points.setXYZ(i, u * width * .52, v * 4.25,
+    points.setXYZ(i, u * width * .52, v * fall.height,
       .35 + .18 * Math.cos(u * 4.2) - .36 * v ** 7 + .04 * Math.sin(u * 17));
   }
   curtain.computeBoundingSphere();
@@ -58,7 +58,7 @@ export function springWater(root, pool, fall) {
     float swell = noise(vec2(x * 8.0 - v * 1.3, v * 6.4 + time * 2.1));
     float whitewater = smoothstep(.17, .9, .62 * churn + .42 * swell
       + .28 * (1.0 - smoothstep(0.0, 0.21, v)));
-    vec3 clearWater = vec3(.19, .43, .59);
+    vec3 clearWater = vec3(.24, .39, .62);
     vec3 aeratedWater = vec3(.94, .98, 1.0);
     gl_FragColor = vec4(mix(clearWater, aeratedWater, .24 + .69 * whitewater), feather * (.78 + .21 * whitewater));
   `, true, `
@@ -88,11 +88,14 @@ export function springWater(root, pool, fall) {
     float rings = pow(.5 + .5 * cos(impact * 19.0 - time * 3.9), 11.0)
       * (1.0 - smoothstep(.05, 2.15, impact));
     float foam = (1.0 - smoothstep(.03, .64, impact)) * (.34 + .1 * wash);
-    float edge = smoothstep(.69, 1.08, length((p - vec2(-.85, .30)) / vec2(4.5, 5.5)));
+    vec2 basin = (p - vec2(${bounds.x}, ${bounds.z})) / vec2(${bounds.rx}, ${bounds.rz});
+    float angle = atan(basin.y, basin.x);
+    float shore = 1.0 + .09 * cos(angle * 3.0 + .51) + .07 * sin(angle * 5.0);
+    float edge = smoothstep(.66, 1.0, length(basin) / shore);
     float breeze = pow(.5 + .5 * sin(p.x * 5.5 + p.y * 3.1 - time * 2.0), 9.0) * wind;
-    vec3 water = mix(vec3(.061, .264, .409), vec3(.21, .48, .51), edge);
-    water += vec3(.61, .79, .87) * (pow(max(0.0, drift), 7.0) * .091 + foam + rings * .17 + breeze * .04);
-    gl_FragColor = vec4(water + wash * .018, 1.0);
+    vec3 water = mix(vec3(.078, .162, .342), vec3(.245, .352, .56), edge);
+    water += vec3(.62, .73, .92) * (pow(max(0.0, drift), 7.0) * .069 + foam + rings * .17 + breeze * .04);
+    gl_FragColor = vec4(water + wash * .011, 1.0);
   `, false, 'uniform float wind;'));
   root.add(pond);
 
