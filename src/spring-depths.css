@@ -38,10 +38,21 @@ button, .scene-bar a {
   left: max(24px, env(safe-area-inset-left));
   bottom: max(23px, env(safe-area-inset-bottom));
   color: #fffaf0;
-  text-shadow: 0 2px 8px #152b3c;
+  text-shadow: 0 1px 3px #22384880;
 }
-h1 { margin: 0; font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size: clamp(2rem, 5vw, 4.5rem); font-weight: 500; letter-spacing: .14em; }
-.scene-caption p { margin: 7px 0 0; font-size: .8rem; letter-spacing: .05em; }
+h1 { margin: 0; font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size: clamp(1.1rem, 2.7vw, 2.5rem); font-weight: 500; letter-spacing: .14em; }
+.scene-caption p { margin: 6px 0 0; font-size: .8rem; letter-spacing: .05em; transition: opacity 1.2s ease; }
+.scene-caption h1 { opacity: 0; }
+.scene-caption.ready h1 { animation: scene-title 6s both; }
+.scene-caption .faded { opacity: 0; }
+@keyframes scene-title {
+  0%, 100% { opacity: 0; }
+  13%, 66% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-caption.ready h1 { animation-timing-function: steps(1, jump-end); }
+  .scene-caption p { transition-duration: 0s; }
+}
 #test-panel {
   top: calc(max(18px, env(safe-area-inset-top)) + 53px);
   right: max(20px, env(safe-area-inset-right));

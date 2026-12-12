@@ -16,7 +16,7 @@ export function createSpringParticles(scene) {
   const petal = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({
     side: THREE.DoubleSide, emissive: 0x6889c3, emissiveIntensity: .28,
   }), 49);
-  const colors = [0xb5c7eb, 0x89a8d4, 0xcbd8ed, 0xf2e7ce];
+  const colors = [0xaac3ed, 0x759cd8, 0xbad1ee, 0xe7dbbf];
   for (let i = 0; i < 49; i++) petal.setColorAt(i, new THREE.Color(colors[i % colors.length]));
   petal.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   petal.frustumCulled = false;
@@ -28,7 +28,7 @@ export function createSpringParticles(scene) {
   goldGeometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
   goldGeometry.setAttribute('opacity', opacity.setUsage(THREE.DynamicDrawUsage));
   const gold = new THREE.Points(goldGeometry, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: new THREE.Color(0xe6c38b) }, screenHeight: { value: 1 } },
+    uniforms: { tint: { value: new THREE.Color(0xf0c884) }, screenHeight: { value: 1 } },
     vertexShader: `
       attribute float opacity;
       uniform float screenHeight;
@@ -37,14 +37,14 @@ export function createSpringParticles(scene) {
         alpha = opacity;
         vec4 view = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * view;
-        gl_PointSize = clamp(.039 * screenHeight / -view.z, 1.0, 7.0);
+        gl_PointSize = clamp(.054 * screenHeight / -view.z, 1.7, 7.0);
       }`,
     fragmentShader: `
       uniform vec3 tint;
       varying float alpha;
       void main() {
         float r = length(gl_PointCoord - .5);
-        gl_FragColor = vec4(tint, alpha * (1.0 - smoothstep(.16, .50, r)));
+        gl_FragColor = vec4(tint, alpha * (1.0 - smoothstep(.17, .48, r)));
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false,
@@ -57,17 +57,28 @@ export function createSpringParticles(scene) {
     phase: random(), wobble: random() * 6.28, speed: .077 + random() * .061,
     size: .051 + random() * .082,
   });
-  const leaves = Array.from({ length: 49 }, seedParticle);
-  const specks = Array.from({ length: 44 }, seedParticle);
+  const leaves = Array.from({ length: 49 }, (_, i) => {
+    const leaf = seedParticle();
+    if (i >= 5 && i < 9) leaf.z = 3.7 + i * .31;
+    return leaf;
+  });
+  const specks = Array.from({ length: 44 }, (_, i) => {
+    const speck = seedParticle();
+    if (i < 5) speck.z = 4.2 + i * .48;
+    return speck;
+  });
   const pose = new THREE.Object3D();
   const smooth = THREE.MathUtils.smoothstep;
 
+  let windTravel = 0;
   return {
     resize(height) { gold.material.uniforms.screenHeight.value = height; },
-    update(time, breeze, petals, dust) {
+    update(time, dt, breeze, petals, dust) {
       // Adapt Cloudhaven's gradual rise, hold, and fall to a shorter local gust.
       const age = (time + 2) % 27;
       const gust = breeze ? smooth(age, 5, 9) * (1 - smooth(age, 11, 17)) : 0;
+      // Both layers follow the same gust and keep their position when it subsides.
+      windTravel += gust * dt * .075;
       petal.visible = petals;
       gold.visible = dust;
       if (petals) {
@@ -75,20 +86,23 @@ export function createSpringParticles(scene) {
           const { x, z, phase, wobble, speed, size } = leaf;
           const swing = time * (1.2 + speed) + wobble;
           const progress = (time * speed * .53 + phase) % 1;
+          const flight = (phase + time * .032 + windTravel) % 1;
+          const drift = (flight - .5) * 4.4;
           const extra = i < 25 ? 1 : smooth(gust, (i - 25) / 27, (i - 25) / 27 + .12);
           if (i < 5) {
             pose.position.set(-2.8 + i * .36 + .57 * Math.sin(time * .16 + wobble),
               .043, -1.6 + i * .72 + .52 * Math.sin(time * .15 + phase * 5));
             pose.rotation.set(-Math.PI / 2, 0, swing * .16);
           } else {
-            pose.position.set(x + progress * (1 + gust * 1.18) + Math.sin(swing) * .24,
+            pose.position.set(x + drift + Math.sin(swing) * .24,
               4.65 * (1 - progress) + .13, z + Math.cos(swing * .59) * .32);
             pose.rotation.set(swing * .7, swing * .57, Math.sin(swing * .78));
           }
           // Thin the flower rain along the sightline in front of Moon.
           const faceClearance = Math.hypot(pose.position.x - 1.6, (pose.position.y - 1.53) * 1.8);
           const clear = 1 - smooth(pose.position.z, 1.05, 1.5) * (1 - smooth(faceClearance, .42, .85));
-          const lifetime = i < 5 ? 1 : smooth(progress, 0, .09) * (1 - smooth(progress, .91, 1));
+          const airborne = smooth(flight, 0, .10) * (1 - smooth(flight, .90, 1));
+          const lifetime = i < 5 ? 1 : airborne * smooth(progress, 0, .09) * (1 - smooth(progress, .91, 1));
           pose.scale.setScalar(size * extra * lifetime * clear);
           pose.updateMatrix();
           petal.setMatrixAt(i, pose.matrix);
@@ -99,10 +113,12 @@ export function createSpringParticles(scene) {
         for (const [i, speck] of specks.entries()) {
           const { x, z, phase, wobble } = speck;
           const wave = time * .54 + wobble;
-          positions.setXYZ(i, x + Math.sin(wave * .72) * (.42 + gust * .7),
-            .28 + phase * 3.7 + .30 * Math.sin(wave), z + .38 * Math.cos(wave * .71));
+          const flight = (phase + time * .027 + windTravel) % 1;
+          positions.setXYZ(i, x + (flight - .5) * 4.4 + .28 * Math.sin(wave * .72),
+            .36 + phase * 3.2 + .22 * Math.sin(wave), z + .34 * Math.cos(wave * .71));
           const extra = i < 19 ? 1 : smooth(gust, (i - 19) / 29, (i - 19) / 29 + .15);
-          opacity.setX(i, extra * (.53 + .25 * Math.sin(wave * .47)));
+          const airborne = smooth(flight, 0, .12) * (1 - smooth(flight, .88, 1));
+          opacity.setX(i, extra * airborne * (.72 + .16 * Math.sin(wave * .47)));
         }
         positions.needsUpdate = opacity.needsUpdate = true;
       }

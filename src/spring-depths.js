@@ -1,7 +1,7 @@
 import './spring-depths.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createSpringCamera } from './spring-camera.js';
 import { createMotion, inspectRig } from './rig.js';
 import { createCompanionMotion } from './companion-motion.js';
 import { createGroundShadow } from './meadow.js';
@@ -18,6 +18,8 @@ const petals = byId('petals');
 const gold = byId('gold');
 const micro = byId('motion');
 const reset = byId('reset');
+const caption = document.querySelector('.scene-caption');
+const hint = byId('camera-hint');
 toggle.addEventListener('click', () => {
   panel.hidden = !panel.hidden;
   toggle.setAttribute('aria-expanded', String(!panel.hidden));
@@ -51,28 +53,18 @@ async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.domElement.setAttribute('aria-label', '瀑布旁的三维观景场景');
   stage.append(renderer.domElement);
-  const camera = new THREE.PerspectiveCamera(34, 1, .1, 90);
-  const orbit = new OrbitControls(camera, renderer.domElement);
-  orbit.enablePan = false;
-  orbit.enableDamping = true;
-  orbit.minDistance = 6.55;
-  orbit.maxDistance = 10.35;
-  orbit.minAzimuthAngle = -.18;
-  orbit.maxAzimuthAngle = .43;
-  orbit.minPolarAngle = 1.24;
-  orbit.maxPolarAngle = 1.57;
-  orbit.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+  const camera = new THREE.PerspectiveCamera(34, 1, .035, 90);
 
-  const sky = new THREE.HemisphereLight(0xfffaf4, 0xd5dcd4, 1.85);
-  const sun = new THREE.DirectionalLight(0xffeed9, 1.8);
+  const sky = new THREE.HemisphereLight(0xfffbf6, 0xc0d4ca, 1.57);
+  const sun = new THREE.DirectionalLight(0xffeed8, 2.02);
   sun.position.set(-3, 7, 4);
-  const fill = new THREE.DirectionalLight(0xfffbf4, .55);
+  const fill = new THREE.DirectionalLight(0xfffbf4, .73);
   fill.position.set(4, 1.6, 5);
   const rim = new THREE.DirectionalLight(0xe6f1ff, .8);
   rim.position.set(1, 6, -3);
   scene.add(sky, sun, fill, rim);
 
-  const water = createLandscape(scene);
+  const { water, solids } = createLandscape(scene);
   const particles = createSpringParticles(scene);
   const actor = new THREE.Group();
   actor.position.set(stone.x, stone.y + .008, stone.z);
@@ -80,6 +72,10 @@ async function start() {
   scene.add(actor);
   const shadow = createGroundShadow();
   actor.add(shadow);
+  const moonBounds = new THREE.Box3();
+  const view = createSpringCamera(camera, renderer.domElement, solids, moonBounds, () => {
+    hint.classList.add('faded');
+  });
 
   function resize() {
     const width = Math.max(stage.clientWidth, 1);
@@ -91,19 +87,10 @@ async function start() {
     renderer.setSize(width, height, false);
     particles.resize(renderer.domElement.height);
   }
-  function resetView() {
-    orbit.reset();
-    orbit.target.set(-.05, 1.79, -.47);
-    camera.position.set(.66, 2.84, 8.59);
-    orbit.update();
-    orbit.saveState();
-  }
-
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
-  reset.addEventListener('click', resetView);
+  reset.addEventListener('click', view.reset);
   resize();
-  resetView();
 
   let destroyed = false;
   let frameId = 0;
@@ -124,10 +111,10 @@ async function start() {
     const dt = previous === undefined ? 0 : Math.min((timestamp - previous) / 1000, .05);
     previous = timestamp;
     time += dt;
-    const gust = particles.update(time, breeze.checked, petals.checked, gold.checked);
+    const gust = particles.update(time, dt, breeze.checked, petals.checked, gold.checked);
     water(time, gust);
     moon?.(dt, gust);
-    orbit.update(dt);
+    view.update(dt);
     renderer.render(scene, camera);
     resume();
   }
@@ -152,13 +139,13 @@ async function start() {
     if (event.persisted) return;
     destroyed = true;
     observer.disconnect();
-    reset.removeEventListener('click', resetView);
+    reset.removeEventListener('click', view.reset);
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pageshow', resume);
     window.removeEventListener('pagehide', exit);
     renderer.domElement.removeEventListener('webglcontextlost', contextLost);
     renderer.domElement.removeEventListener('webglcontextrestored', contextRestored);
-    orbit.dispose();
+    view.dispose();
     dispose(scene);
     renderer.dispose();
     renderer.domElement.remove();
@@ -205,7 +192,10 @@ async function start() {
       actor.add(lift);
     };
     actor.add(lift);
+    actor.updateMatrixWorld(true);
+    moonBounds.copy(rig.box).translate(lift.position).applyMatrix4(actor.matrixWorld);
     status.hidden = !lost;
+    caption.classList.add('ready');
   } catch (error) {
     status.hidden = false;
     status.textContent = '月的模型加载失败，请重新载入页面。';

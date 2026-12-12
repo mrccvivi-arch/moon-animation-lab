@@ -90,7 +90,7 @@ export function springWater(root, pool, fall) {
     float foam = (1.0 - smoothstep(.03, .64, impact)) * (.34 + .1 * wash);
     float edge = smoothstep(.69, 1.08, length((p - vec2(-.85, .30)) / vec2(4.5, 5.5)));
     float breeze = pow(.5 + .5 * sin(p.x * 5.5 + p.y * 3.1 - time * 2.0), 9.0) * wind;
-    vec3 water = mix(vec3(.078, .255, .36), vec3(.25, .47, .48), edge);
+    vec3 water = mix(vec3(.061, .264, .409), vec3(.21, .48, .51), edge);
     water += vec3(.61, .79, .87) * (pow(max(0.0, drift), 7.0) * .091 + foam + rings * .17 + breeze * .04);
     gl_FragColor = vec4(water + wash * .018, 1.0);
   `, false, 'uniform float wind;'));

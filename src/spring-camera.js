@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMove) {
+  const home = new THREE.Vector3(.66, 2.84, 8.59);
+  const focus = new THREE.Vector3(-.05, 1.79, -.47);
+  camera.position.copy(home);
+
+  const orbit = new OrbitControls(camera, canvas);
+  orbit.target.copy(focus);
+  orbit.cursor.copy(focus);
+  orbit.maxTargetRadius = 3.9;
+  orbit.enableDamping = true;
+  orbit.dampingFactor = .085;
+  orbit.rotateSpeed = .69;
+  orbit.minDistance = .70;
+  orbit.maxDistance = 16;
+  orbit.minAzimuthAngle = -1.68;
+  orbit.maxAzimuthAngle = 1.68;
+  orbit.minPolarAngle = .075;
+  orbit.maxPolarAngle = 1.80;
+  orbit.zoomToCursor = true;
+  orbit.touches.ONE = THREE.TOUCH.ROTATE;
+  orbit.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+  orbit.update();
+  orbit.saveState();
+
+  const previous = home.clone();
+  const proposed = new THREE.Vector3();
+  const delta = new THREE.Vector3();
+  const contact = new THREE.Vector3();
+  const ray = new THREE.Raycaster();
+  const hits = [];
+  const floor = .16;
+  const clearance = .135;
+  let gesture = false;
+  orbit.addEventListener('start', () => { gesture = true; });
+
+  function update(dt) {
+    orbit.update(dt);
+    proposed.copy(camera.position);
+    proposed.y = Math.max(floor, proposed.y);
+    delta.subVectors(proposed, previous);
+    const distance = delta.length();
+    if (distance > 1e-5) {
+      // Sweep the actual camera travel so a large pinch cannot jump through a surface.
+      ray.set(previous, delta.multiplyScalar(1 / distance));
+      ray.far = distance + clearance;
+      hits.length = 0;
+      ray.intersectObjects(solids, false, hits);
+      let impact = hits.length ? hits[0].distance : Infinity;
+      if (!moonBounds.isEmpty() && ray.ray.intersectBox(moonBounds, contact)) {
+        impact = Math.min(impact, contact.distanceTo(previous));
+      }
+      previous.addScaledVector(ray.ray.direction, Math.min(distance, Math.max(0, impact - clearance)));
+    }
+    camera.position.copy(previous);
+    camera.lookAt(orbit.target);
+
+    if (gesture && (previous.distanceToSquared(home) > .0004 || orbit.target.distanceToSquared(focus) > .0004)) {
+      onFirstMove();
+      gesture = false;
+    }
+  }
+
+  function reset() {
+    // Flush pending drag damping before restoring the saved view.
+    orbit.enableDamping = false;
+    orbit.update();
+    orbit.reset();
+    orbit.enableDamping = true;
+    previous.copy(home);
+    gesture = false;
+  }
+
+  return { update, reset, dispose: () => orbit.dispose() };
+}

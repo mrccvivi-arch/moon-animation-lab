@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Tree branching and viewing stone geometry adapted from Cloudhaven src/spring-grove.js.
-const canopyColors = [0x31588d, 0x476fa9, 0x628ac7, 0x729bd0, 0x87aada, 0xa5bce2];
+const canopyColors = [0x244b84, 0x3766a7, 0x4b7cbe, 0x5a86c5, 0x6999d0, 0x8babd7];
 const CHERRY_TRUNK_RADIUS = .32;
 const CHERRY_FORK_HEIGHT = 6.05;
 const up = new THREE.Vector3(0, 1, 0);
@@ -59,13 +59,15 @@ export function groveTrees(root, random, trees) {
       const center = [at.x + Math.cos(angle) * radius * spread * 1.05,
         at.y + width * (random() * .62 - .28), at.z + Math.sin(angle) * radius * 1.04];
       blossoms.push({ at: center,
-        scale: [size * (i % 3 === 0 ? 1.46 : 1.21), size * (.59 + random() * .23), size * (i % 2 === 0 ? 1.09 : .93)],
+        scale: [size * (i % 3 === 0 ? 1.27 : 1.10), size * (.53 + random() * .22), size * (i % 2 === 0 ? 1.03 : .87)],
         rotation: [random() * .24, angle, random() * .4], tint: (tint + i) % canopyColors.length });
-      const fleck = size * .42;
-      const cluster = { at: [center[0] + Math.cos(angle) * size * .6, center[1] - size * .32,
-        center[2] + Math.sin(angle) * size * .62], scale: [fleck, fleck * .74, fleck],
-        rotation: [.12, angle, .24], tint: 2 + i % 4 };
-      accents.push(cluster);
+      for (let j = 0; j < 3; j++) {
+        const tip = angle + j * 1.46;
+        const fleck = size * (.25 + .045 * j);
+        accents.push({ at: [center[0] + Math.cos(tip) * size * .89, center[1] + size * (.28 - j * .20),
+          center[2] + Math.sin(tip) * size * .73], scale: [fleck * 1.24, fleck * .66, fleck],
+          rotation: [.12 + j * .1, tip, .24], tint: j === 0 ? 5 : (tint + i + j) % 5 });
+      }
     }
   };
   for (const [i, { x, z, size, overhang }] of trees.entries()) {
@@ -112,11 +114,13 @@ export function groveTrees(root, random, trees) {
   const bark = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xffffff });
   const branchGeometry = mergeGeometries(branches);
   for (const branch of branches) branch.dispose();
-  root.add(new THREE.Mesh(branchGeometry, bark));
+  const trunkMesh = new THREE.Mesh(branchGeometry, bark);
+  root.add(trunkMesh);
   const petals = new THREE.MeshLambertMaterial({ emissive: 0x446694, emissiveIntensity: .075 });
-  const blossomGeometry = new THREE.SphereGeometry(1, 9, 5);
+  const blossomGeometry = new THREE.SphereGeometry(1, 8, 5);
   const canopyMesh = batch(root, blossomGeometry, petals, canopyColors, [...blossoms, ...accents]);
   canopyMesh.name = "Spring cherry canopy";
+  return [trunkMesh, canopyMesh];
 }
 
 
