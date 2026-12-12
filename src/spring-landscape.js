@@ -5,9 +5,9 @@ import { springWater } from './spring-water.js';
 export const stone = { x: 1.65, y: .51, z: 1.15 };
 const fall = { x: -3.60, z: -8.61, height: 3.53 };
 const palette = {
-  grass: [0x9c9cb2, 0x9292aa, 0xb0adbd, 0x85889f, 0x88849b],
+  grass: [0x729f91, 0x689688, 0x8eb0a0, 0x658c7d, 0x7aa69b],
   leaves: [0x6384b5, 0x7f9ac2, 0x96afd3, 0x5974a1],
-  rock: [0x9ba7bc, 0x7f8fa9, 0x586d8b, 0xb2bed1],
+  rock: [0xbab9ae, 0x929fae, 0x718298, 0xd5cbbb],
   flowers: [0x3f69ab, 0x5684c4, 0x8eaee0, 0xf2ebdd, 0xdcb982, 0xc497a5],
 };
 const pool = { x: -2.65, z: -2.48, rx: 7.3, rz: 8.9 };
@@ -52,8 +52,8 @@ export function createLandscape(scene) {
   const surface = groundGeometry.attributes.position;
   const groundColors = new Float32Array(surface.count * 3);
   const shade = new THREE.Color();
-  const groundDeep = new THREE.Color(0x908aa3);
-  const groundLight = new THREE.Color(0xaba8b9);
+  const groundDeep = new THREE.Color(0x568b81);
+  const groundLight = new THREE.Color(0x88b0a0);
   for (let i = 0; i < surface.count; i++) {
     const x = surface.getX(i);
     const z = surface.getZ(i);
@@ -83,7 +83,7 @@ export function createLandscape(scene) {
     [-26,23,13,5.5,11], [-14,31,15,6.2,9], [2,34,13,5.3,10], [18,29,13,6.1,10], [28,21,12,4.8,11],
     [-16,16,8,2.0,6], [-7,20,8,2.5,6], [5,22,9,1.7,6], [15,16,7,2.1,7],
   ];
-  const distantHills = batch(root, shape, material, [0x819bca, 0x94abd1, 0xa2b5d7, 0x738dbb], horizon.map(([x,z,sx,sy,sz], i) => ({
+  const distantHills = batch(root, shape, material, [0x7da9a1, 0x95b3cf, 0x96b9ac, 0xbeb6a0, 0x83a9bc, 0x86aeaa], horizon.map(([x,z,sx,sy,sz], i) => ({
     at: [x, -.42, z], scale: [sx, sy, sz], rotation: [0, i * .67, 0], tint: i,
   })));
   const surfaceProbe = new THREE.Raycaster();
@@ -104,11 +104,11 @@ export function createLandscape(scene) {
       scale: [.095, height, .095], rotation: [0, angle, 0], tint: i });
     for (let j = 0; j < 3; j++) {
       distantCrowns.push({ at: [x + (j - 1) * .48, groundY + height * (1.05 + .21 * (j === 1)), z + .18 * j],
-        scale: [.61, height * .35, .59], rotation: [0, angle, (j - 1) * -.27], tint: i + j });
+        scale: [.61, height * .35, .59], rotation: [0, angle, (j - 1) * -.27], tint: i === 5 || i === 17 || i === 32 || i === 36 ? 4 + j % 2 : (i + j) % 4 });
     }
   }
   const distantBranches = batch(root, new THREE.CylinderGeometry(.53, 1, 1, 5), material, [0x827e8f], distantTrunks);
-  const distantGrove = batch(root, shape, material, [0x4f70a4, 0x6487ba, 0x7599c9, 0x819fca], distantCrowns);
+  const distantGrove = batch(root, shape, material, [0x4f70a4, 0x6487ba, 0x7599c9, 0x819fca, 0xd79f82, 0xe4b795], distantCrowns);
 
   const ridge = [
     [-7.1,-10.60,1.38,1.36,1.18], [-5.89,-9.95,1.20,2.55,1.17], [-4.78,-9.68,1.37,3.57,1.38],
@@ -116,7 +116,7 @@ export function createLandscape(scene) {
     [-.25,-10.67,1.43,1.31,1.17],
   ];
   const cliff = batch(root, rockGeometry(true), material, palette.rock, ridge.map(([x,z,sx,sy,sz], i) => ({
-    at: [x, -.13, z], scale: [sx, sy, sz], rotation: [0, (random() - .5) * .5, 0], tint: [0,1,0,2,1,0,3][i],
+    at: [x, -.13, z], scale: [sx, sy, sz], rotation: [0, (random() - .5) * .5, 0], tint: [3,1,0,2,1,0,3][i],
   })));
 
   const pebbles = [], greenery = [], stalks = [], flowers = [], centers = [];
@@ -211,24 +211,31 @@ export function createLandscape(scene) {
   batch(root, shape, material, palette.flowers, flowers);
   batch(root, shape, material, [0xdcb26e], centers);
 
-  const seat = new THREE.Mesh(viewingStoneGeometry(), new THREE.MeshStandardMaterial({ color: 0xa3adbf, roughness: .87 }));
+  const seat = new THREE.Mesh(viewingStoneGeometry(), new THREE.MeshStandardMaterial({ color: 0xbab8ad, roughness: .87 }));
   seat.position.set(stone.x, -.015, stone.z);
   seat.scale.set(1.42, stone.y + .015, 1.06);
   seat.rotation.y = -.18;
   root.add(seat);
 
   const trees = groveTrees(root, random, [
-    { x: -8.9, z: -5.6, size: .48 },
+    { x: -8.9, z: -5.6, size: .48, warm: 11 },
     { x: -15.8, z: 1.3, size: .47 },
     { x: -8.6, z: -16.5, size: .45 },
     { x: .2, z: -17.7, size: .39 },
-    { x: 4.8, z: -7.0, size: .51 },
+    { x: 4.8, z: -7.0, size: .51, warm: 7 },
     { x: 6.85, z: -2.3, size: .50 },
     { x: 10.7, z: -8.2, size: .47 },
     { x: 5, z: -17.6, size: .43 },
   ]);
   root.updateMatrixWorld(true);
+  function gardenHeight(x, z) {
+    surfaceProbe.set(probeOrigin.set(x, 7, z), down);
+    const y = Math.max(0, surfaceProbe.intersectObjects([banks, cliff], false)[0]?.point.y ?? 0);
+    return y < .03 && poolDistance(x, z) < 1 ? null : y + .009;
+  }
+
   return {
+    gardenHeight,
     water: springWater(root, poolGeometry(), fall, pool),
     solids: [banks, cliff, shoreRocks, seat, distantHills, distantBranches, distantGrove, ...trees],
   };

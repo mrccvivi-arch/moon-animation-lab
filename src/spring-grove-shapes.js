@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Tree branching and viewing stone geometry adapted from Cloudhaven src/spring-grove.js.
-const canopyColors = [0x274576, 0x345689, 0x486faf, 0x527cb8, 0x668bc5, 0x89a8d6, 0xdab57e];
+const canopyColors = [0x274576, 0x345689, 0x486faf, 0x527cb8, 0x668bc5, 0x89a8d6, 0xdab57e, 0xc9877d, 0xe0a694, 0xe8b593, 0xe8c9ab, 0xd6a07a, 0xeac3a2, 0xe9d3ac];
 const CHERRY_TRUNK_RADIUS = .32;
 const CHERRY_FORK_HEIGHT = 6.05;
 const up = new THREE.Vector3(0, 1, 0);
@@ -50,7 +50,7 @@ export function groveTrees(root, random, trees) {
     branches.push(tube);
     return curve;
   };
-  const crown = (at, width, tint, spread = 1) => {
+  const crown = (at, width, tint, spread, warm) => {
     const count = 8;
     for (let i = 0; i < count; i++) {
       const angle = i * 2.4 + random() * .8;
@@ -60,7 +60,7 @@ export function groveTrees(root, random, trees) {
         at.y + width * (random() * .62 - .28), at.z + Math.sin(angle) * radius * 1.04];
       blossoms.push({ at: center,
         scale: [size * (i % 3 === 0 ? 1.27 : 1.10), size * (.53 + random() * .22), size * (i % 2 === 0 ? 1.03 : .87)],
-        rotation: [random() * .24, angle, random() * .4], tint: (tint + i) % 6 });
+        rotation: [random() * .24, angle, random() * .4], tint: warm ? warm + (i + tint) % (warm === 7 ? 4 : 3) : (tint + i) % 6 });
       if ((i + tint) % 4 === 0) {
         const dot = size * .066;
         accents.push({ at: [center[0] + size * .63, center[1] + size * .28, center[2] + size * .61],
@@ -71,11 +71,11 @@ export function groveTrees(root, random, trees) {
         const fleck = size * (.25 + .045 * j);
         accents.push({ at: [center[0] + Math.cos(tip) * size * .89, center[1] + size * (.28 - j * .20),
           center[2] + Math.sin(tip) * size * .73], scale: [fleck * 1.24, fleck * .66, fleck],
-          rotation: [.12 + j * .1, tip, .24], tint: j === 0 ? 4 + (i % 3 === 0 ? 1 : 0) : (tint + i + j) % 5 });
+          rotation: [.12 + j * .1, tip, .24], tint: warm ? warm + (i + j) % (warm === 7 ? 4 : 3) : j === 0 ? 4 + (i % 3 === 0 ? 1 : 0) : (tint + i + j) % 5 });
       }
     }
   };
-  for (const [i, { x, z, size, overhang }] of trees.entries()) {
+  for (const [i, { x, z, size, overhang, warm }] of trees.entries()) {
     const y = 0;
     const angle = overhang ?? random() * 6.28;
     const heading = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
@@ -102,19 +102,19 @@ export function groveTrees(root, random, trees) {
       elbow.x += Math.sin(azimuth) * (random() - .35) * size;
       elbow.z -= Math.cos(azimuth) * (random() - .35) * size;
       const limb = curvedBranch(origin, elbow, tip, size * .145, size * .027, i, 5);
-      crown(tip, reaching ? 1.58 : size * (.9 + random() * .55), i + j + 1, reaching ? 1.37 : 1.12);
+      crown(tip, reaching ? 1.58 : size * (.9 + random() * .55), i + j + 1, reaching ? 1.37 : 1.12, warm);
       const twig = limb.getPoint(.56);
       const shoot = twig.clone().add(new THREE.Vector3(Math.cos(azimuth + .9) * size * 1.18,
         size * (1.0 + random()), Math.sin(azimuth + .9) * size * 1.18));
       if (j % 2 === 0) {
         const bend = twig.clone().lerp(shoot, .55).addScaledVector(heading, .19);
         curvedBranch(twig, bend, shoot, size * .058, size * .012, i + 2, 3);
-        crown(shoot, size * .74, i + j + 2);
+        crown(shoot, size * .74, i + j + 2, 1, warm);
       }
     }
     const leader = fork.clone().add(new THREE.Vector3(-heading.x * .36, size * (3.3 + random() * .9), -heading.z * .36));
     curvedBranch(fork, fork.clone().lerp(leader, .47).addScaledVector(heading, .4), leader, size * .116, size * .021, i + 1, 5);
-    crown(leader, size * 1.27, i + 3);
+    crown(leader, size * 1.27, i + 3, 1, warm);
   }
   const bark = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xffffff });
   const branchGeometry = mergeGeometries(branches);

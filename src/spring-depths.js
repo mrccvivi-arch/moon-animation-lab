@@ -5,6 +5,7 @@ import { createSpringCamera } from './spring-camera.js';
 import { createMotion, inspectRig } from './rig.js';
 import { createCompanionMotion } from './companion-motion.js';
 import { createGroundShadow } from './meadow.js';
+import { createSpringGarden } from './spring-garden.js';
 import { createLandscape, stone } from './spring-landscape.js';
 import { createSpringParticles } from './spring-particles.js';
 
@@ -50,7 +51,7 @@ function createSpringSky() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      zenith: { value: new THREE.Color(0xa9c6eb) },
+      zenith: { value: new THREE.Color(0xa6d0ed) },
       horizon: { value: new THREE.Color(0xf3e9db) },
     },
     vertexShader: `
@@ -78,7 +79,7 @@ function createSpringSky() {
 
 async function start() {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xe9e1d8, .023);
+  scene.fog = new THREE.FogExp2(0xeae4d6, .021);
   scene.add(createSpringSky());
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.45));
@@ -87,16 +88,18 @@ async function start() {
   stage.append(renderer.domElement);
   const camera = new THREE.PerspectiveCamera(34, 1, .035, 90);
 
-  const sky = new THREE.HemisphereLight(0xfff7e9, 0xe5d8d8, 1.51);
+  const sky = new THREE.HemisphereLight(0xfff7e9, 0xe5dfd0, 1.51);
   const sun = new THREE.DirectionalLight(0xffe9cf, 1.98);
   sun.position.set(-3, 7, 4);
-  const fill = new THREE.DirectionalLight(0xfff5e9, 1.02);
+  const fill = new THREE.DirectionalLight(0xfff5e9, 1.10);
   fill.position.set(1.0, -.55, 4.8);
   const rim = new THREE.DirectionalLight(0xfff4e6, .69);
   rim.position.set(1, 6, -3);
   scene.add(sky, sun, fill, rim);
 
-  const { water, solids } = createLandscape(scene);
+  const { water, solids, gardenHeight } = createLandscape(scene);
+  const garden = createSpringGarden(scene, gardenHeight);
+  const showGarden = byId('garden');
   const particles = createSpringParticles(scene);
   const actor = new THREE.Group();
   actor.position.set(stone.x, stone.y + .008, stone.z);
@@ -145,6 +148,7 @@ async function start() {
     time += dt;
     const gust = particles.update(time, dt, breeze.checked, petals.checked, gold.checked);
     water(time, gust);
+    garden.update(time, gust, showGarden.checked, breeze.checked);
     moon?.(dt, gust);
     view.update(dt);
     renderer.render(scene, camera);

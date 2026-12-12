@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMove) {
-  const home = new THREE.Vector3(.54, 2.96, 10.36);
-  const focus = new THREE.Vector3(-.76, 2.08, -1.44);
+  const home = new THREE.Vector3(.54, 2.96, 10.76);
+  const focus = new THREE.Vector3(-.18, 2.09, -1.44);
   camera.position.copy(home);
 
   const orbit = new OrbitControls(camera, canvas);

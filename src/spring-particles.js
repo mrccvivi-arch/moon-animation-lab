@@ -16,7 +16,7 @@ export function createSpringParticles(scene) {
   const petal = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({
     side: THREE.DoubleSide, emissive: 0x6889c3, emissiveIntensity: .18,
   }), 49);
-  const colors = [0xaac3ed, 0x6890cc, 0xbad1ee, 0xf2ebdd, 0x385f9d, 0x82a5dc];
+  const colors = [0xaac3ed, 0x6890cc, 0xbad1ee, 0xf2ebdd, 0x385f9d, 0x82a5dc, 0xe5a097, 0x91b4e1];
   for (let i = 0; i < 49; i++) petal.setColorAt(i, new THREE.Color(colors[i % colors.length]));
   petal.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   petal.frustumCulled = false;
@@ -66,6 +66,10 @@ export function createSpringParticles(scene) {
   const specks = Array.from({ length: dustCount }, (_, i) => {
     const speck = seedParticle();
     if (i < 5) speck.z = 4.2 + i * .48;
+    if (i >= 5 && i < 10) {
+      speck.x = 1.9 + (i - 7) * .41;
+      speck.z = .48 + (i - 5) * .37;
+    }
     return speck;
   });
   const pose = new THREE.Object3D();
