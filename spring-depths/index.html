@@ -24,6 +24,19 @@
       <label><input id="gold" type="checkbox" checked> 金色微粒</label>
       <label><input id="garden" type="checkbox" checked> 奇幻植物</label>
       <label><input id="motion" type="checkbox" checked> 月的微动作</label>
+      <fieldset id="plush-test" disabled>
+        <legend>月的毛绒测试</legend>
+        <label for="plush-mode">材质</label>
+        <select id="plush-mode">
+          <option value="original">原始材质</option>
+          <option value="soft" selected>柔绒材质</option>
+          <option value="light">轻度蓬松</option>
+        </select>
+        <label class="plush-slider">柔绒强度 <input id="plush-softness" type="range" min="0" max="100" value="72"></label>
+        <label class="plush-slider">轮廓长度 <input id="plush-outline" type="range" min="0" max="100" value="74"></label>
+        <label class="plush-slider">局部柔光 <input id="moon-light" type="range" min="0" max="100" value="56"></label>
+        <button id="reset-plush" type="button">恢复默认设置</button>
+      </fieldset>
     </section>
     <p id="status" role="status">正在加载春深处…</p>
   </main>

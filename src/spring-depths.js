@@ -5,6 +5,7 @@ import { createSpringCamera } from './spring-camera.js';
 import { createMotion, inspectRig } from './rig.js';
 import { createCompanionMotion } from './companion-motion.js';
 import { createGroundShadow } from './meadow.js';
+import { createMoonPlush } from './spring-plush.js';
 import { createSpringGarden } from './spring-garden.js';
 import { createLandscape, stone } from './spring-landscape.js';
 import { createSpringParticles } from './spring-particles.js';
@@ -133,6 +134,7 @@ async function start() {
   let time = 0;
   let lost = false;
   let moon;
+  let plush;
   function stop() {
     cancelAnimationFrame(frameId);
     frameId = 0;
@@ -182,6 +184,7 @@ async function start() {
     renderer.domElement.removeEventListener('webglcontextlost', contextLost);
     renderer.domElement.removeEventListener('webglcontextrestored', contextRestored);
     view.dispose();
+    plush?.dispose();
     dispose(scene);
     renderer.dispose();
     renderer.domElement.remove();
@@ -199,6 +202,25 @@ async function start() {
       return;
     }
     const rig = inspectRig(model, document.createElement('div'));
+    plush = createMoonPlush(rig.feet[0].mesh);
+    const plushTest = byId('plush-test');
+    const plushMode = byId('plush-mode');
+    const softness = byId('plush-softness');
+    const localLight = byId('moon-light');
+    const outline = byId('plush-outline');
+    function syncPlush() {
+      softness.disabled = plushMode.value === 'original';
+      outline.disabled = plushMode.value !== 'light';
+      plush.update(plushMode.value, softness.valueAsNumber / 100, localLight.valueAsNumber / 100, outline.valueAsNumber / 100);
+    }
+    plushTest.addEventListener('input', syncPlush);
+    byId('reset-plush').addEventListener('click', () => {
+      for (const input of [softness, localLight, outline]) input.value = input.defaultValue;
+      plushMode.selectedIndex = 1;
+      syncPlush();
+    });
+    plushTest.disabled = false;
+    syncPlush();
     const center = rig.box.getCenter(new THREE.Vector3());
     const lift = new THREE.Group();
     lift.position.set(-center.x, -rig.box.min.y, -center.z);

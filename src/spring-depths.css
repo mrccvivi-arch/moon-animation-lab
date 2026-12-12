@@ -57,10 +57,22 @@ h1 { margin: 0; font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size:
   top: calc(max(18px, env(safe-area-inset-top)) + 53px);
   right: max(20px, env(safe-area-inset-right));
   padding: 10px 15px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100% - max(18px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)) - 53px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 18px;
   background: #f9f6edf5;
   box-shadow: 0 8px 30px #18344a22;
 }
 #test-panel label { display: flex; align-items: center; min-height: 44px; gap: 9px; cursor: pointer; }
-input { width: 1.05rem; height: 1.05rem; accent-color: #426c9c; }
+input { accent-color: #426c9c; }
+input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
+#plush-test { border: 1px solid #ddd9c9; border-radius: 13px; margin: 5px 0 0; padding: 0 10px 10px; }
+#plush-test legend { padding: 0 4px; font-size: .82rem; }
+#plush-test label { min-height: 30px; font-size: .85rem; }
+#plush-test .plush-slider { justify-content: space-between; min-height: 40px; }
+#plush-test input[type="range"] { width: 6rem; }
+#plush-test select { width: 100%; min-height: 38px; color: inherit; background: #fffaf0; border: 1px solid #d4cbb9; border-radius: 8px; font: inherit; }
+
 #status { inset: 44% 16px auto; margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); padding: 12px 18px; background: #faf6ed; border-radius: 12px; }
