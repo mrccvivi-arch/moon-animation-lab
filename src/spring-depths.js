@@ -23,6 +23,7 @@ const petals = byId('petals');
 const gold = byId('gold');
 const micro = byId('motion');
 const reset = byId('reset');
+const findMoon = byId('find-moon');
 const caption = document.querySelector('.scene-caption');
 const hint = byId('camera-hint');
 toggle.addEventListener('click', () => {
@@ -145,7 +146,15 @@ async function start() {
     if (apparition.active()) apparition.close();
     else view.reset();
   }
+  let focusAfterReturn = false;
+  function showMoon() {
+    if (apparition.active()) {
+      focusAfterReturn = true;
+      apparition.close();
+    } else view.focusMoon();
+  }
   reset.addEventListener('click', resetView);
+  findMoon.addEventListener('click', showMoon);
   resize();
 
   let destroyed = false;
@@ -181,7 +190,13 @@ async function start() {
     garden.update(time, gust, showGarden.checked, breeze.checked);
     moon?.(dt, gust, elapsed);
     if (wardrobe) moonlight(elapsed, wardrobe.state);
-    if (!apparition.active()) view.update(dt);
+    if (!apparition.active()) {
+      if (focusAfterReturn) {
+        focusAfterReturn = false;
+        view.focusMoon();
+      }
+      view.update(dt);
+    }
     companion?.render(!apparition.active());
     renderer.render(scene, apparition.update(elapsed, time, gust, count));
     resume();
@@ -208,6 +223,7 @@ async function start() {
     destroyed = true;
     observer.disconnect();
     reset.removeEventListener('click', resetView);
+    findMoon.removeEventListener('click', showMoon);
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pageshow', resume);
     window.removeEventListener('pagehide', exit);
@@ -280,6 +296,7 @@ async function start() {
       motion.update(dt, params, 'both', false, travel);
       actor.add(lift);
     };
+    findMoon.disabled = false;
     status.hidden = !lost;
     caption.classList.add('ready');
   } catch (error) {

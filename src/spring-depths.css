@@ -202,3 +202,10 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
   border-radius: 50%;
   background: radial-gradient(circle, #fff9e7 15%, #fff6d5a0 50%, transparent 73%);
 }
+
+#find-moon { margin-inline-start: auto; }
+#find-moon:disabled { opacity: .55; cursor: default; }
+@media (max-width: 420px) {
+  .scene-bar { gap: 6px; }
+  .scene-bar a, .scene-bar button { padding-inline: 9px; font-size: .76rem; }
+}
