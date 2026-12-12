@@ -71,5 +71,23 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
     gesture = false;
   }
 
-  return { update, reset, dispose: () => orbit.dispose() };
+  function suspend() {
+    const position = camera.position.clone();
+    const target = orbit.target.clone();
+    orbit.enableDamping = false;
+    orbit.update();
+    orbit.target.copy(target);
+    camera.position.copy(position);
+    camera.lookAt(target);
+    orbit.enableDamping = true;
+    orbit.enabled = false;
+    previous.copy(position);
+    return target;
+  }
+
+  return {
+    update, reset, suspend,
+    resume() { orbit.enabled = true; },
+    dispose: () => orbit.dispose(),
+  };
 }

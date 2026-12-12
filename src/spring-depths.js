@@ -1,6 +1,7 @@
 import './spring-depths.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createSpringApparition } from './spring-apparition.js';
 import { createSpringCamera } from './spring-camera.js';
 import { createMotion, inspectRig } from './rig.js';
 import { createCompanionMotion } from './companion-motion.js';
@@ -125,9 +126,14 @@ async function start() {
     renderer.setSize(width, height, false);
     particles.resize(renderer.domElement.height);
   }
+  const apparition = createSpringApparition(scene, renderer.domElement, camera, view, solids, moonBounds, gardenHeight);
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
-  reset.addEventListener('click', view.reset);
+  function resetView() {
+    if (apparition.active()) apparition.close();
+    else view.reset();
+  }
+  reset.addEventListener('click', resetView);
   resize();
 
   let destroyed = false;
@@ -158,8 +164,8 @@ async function start() {
     garden.update(time, gust, showGarden.checked, breeze.checked);
     moon?.(dt, gust);
     if (wardrobe) moonlight(elapsed, wardrobe.state);
-    view.update(dt);
-    renderer.render(scene, camera);
+    if (!apparition.active()) view.update(dt);
+    renderer.render(scene, apparition.update(elapsed, time, gust));
     resume();
   }
   function contextLost(event) {
@@ -183,12 +189,13 @@ async function start() {
     if (event.persisted) return;
     destroyed = true;
     observer.disconnect();
-    reset.removeEventListener('click', view.reset);
+    reset.removeEventListener('click', resetView);
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pageshow', resume);
     window.removeEventListener('pagehide', exit);
     renderer.domElement.removeEventListener('webglcontextlost', contextLost);
     renderer.domElement.removeEventListener('webglcontextrestored', contextRestored);
+    apparition.dispose();
     view.dispose();
     wardrobe?.dispose();
     plush?.dispose();
@@ -237,7 +244,7 @@ async function start() {
     lift.updateMatrixWorld(true);
     moonlight = createMoonlight(model, rig);
     const plants = scene.getObjectByName('Spring garden');
-    wardrobe = bindSpringWardrobe(renderer.domElement, camera, rig.feet[0].mesh, [...solids, plants]);
+    wardrobe = bindSpringWardrobe(renderer.domElement, camera, rig.feet[0].mesh, [...solids, plants], () => !apparition.active());
     const motion = createMotion(rig, lift);
     const companion = createCompanionMotion();
     const params = { speed: .60, amplitude: .36, softness: .84, wind: 0 };

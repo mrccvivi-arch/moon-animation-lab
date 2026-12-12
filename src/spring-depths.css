@@ -115,3 +115,49 @@ input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
   font-size: .85rem;
 }
 .wardrobe-color select { width: auto; padding: 0 8px; }
+
+#apparition { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+#apparition-art { position: absolute; inset: 0; }
+.apparition-portrait {
+  position: absolute;
+  bottom: var(--portrait-bottom, 16%);
+  left: var(--portrait-left, 30%);
+  width: min(56vw, 520px);
+  height: var(--portrait-size, 53%);
+  transform: translateX(-50%);
+  transform-origin: center bottom;
+  object-fit: contain;
+  object-position: center bottom;
+  opacity: 0;
+  transition: opacity 520ms ease;
+  user-select: none;
+  pointer-events: none;
+}
+.apparition-portrait.visible { opacity: 1; animation: apparition-breath 7s ease-in-out infinite; }
+@keyframes apparition-breath {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.012); }
+}
+#apparition-close {
+  position: absolute;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  right: max(20px, env(safe-area-inset-right));
+  background: #faf5e9ed;
+}
+#apparition:not([hidden]) ~ #wardrobe { display: none; }
+#apparition-test {
+  border: 1px solid #ddd9c9;
+  border-radius: 13px;
+  margin: 5px 0 8px;
+  padding: 0 10px 10px;
+}
+#apparition-test legend { padding: 0 4px; font-size: .82rem; }
+#apparition-status { max-width: 13rem; margin: 5px 0; font-size: .75rem; }
+#apparition-test .apparition-slider { justify-content: space-between; min-height: 36px; font-size: .85rem; }
+.apparition-slider input { width: 6rem; }
+.apparition-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.apparition-buttons button { padding: 0 8px; font-size: .76rem; }
+@media (prefers-reduced-motion: reduce) {
+  .apparition-portrait { transition-duration: 160ms; }
+  .apparition-portrait.visible { animation: none; }
+}

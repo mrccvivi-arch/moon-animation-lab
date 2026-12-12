@@ -24,6 +24,19 @@
       <label><input id="gold" type="checkbox" checked> 金色微粒</label>
       <label><input id="garden" type="checkbox" checked> 奇幻植物</label>
       <label><input id="motion" type="checkbox" checked> 月的微动作</label>
+      <fieldset id="apparition-test">
+        <legend>花岸立绘测试</legend>
+        <div class="apparition-buttons">
+          <button id="apparition-a" type="button" disabled>显示立绘 A</button>
+          <button id="apparition-b" type="button" disabled>显示立绘 B</button>
+          <button id="apparition-close-test" type="button" disabled>关闭立绘</button>
+        </div>
+        <p id="apparition-status" role="status">正在检查立绘资源…</p>
+        <label class="apparition-slider">立绘大小 <input id="apparition-size" type="range" min="42" max="64" value="53"></label>
+        <label class="apparition-slider">左右位置 <input id="apparition-x" type="range" min="-14" max="14" value="0"></label>
+        <label class="apparition-slider">上下位置 <input id="apparition-y" type="range" min="-10" max="10" value="0"></label>
+        <label class="apparition-slider">环境微光 <input id="apparition-glow" type="range" min="0" max="100" value="55"></label>
+      </fieldset>
       <fieldset id="wardrobe-test" disabled>
         <legend>月光造型测试</legend>
         <label><input type="checkbox" id="cape" checked> 月光披肩</label>
@@ -61,6 +74,10 @@
         <label class="plush-slider">局部柔光 <input id="moon-light" type="range" min="0" max="100" value="56"></label>
         <button id="reset-plush" type="button">恢复默认设置</button>
       </fieldset>
+    </section>
+    <section id="apparition" aria-label="月的幻影" hidden>
+      <div id="apparition-art"></div>
+      <button type="button" id="apparition-close" aria-label="关闭月的幻影">返回观景</button>
     </section>
     <section id="wardrobe" aria-label="月的造型" hidden>
       <button type="button" id="wardrobe-entry" aria-controls="wardrobe-choices" aria-expanded="false">换个造型？</button>

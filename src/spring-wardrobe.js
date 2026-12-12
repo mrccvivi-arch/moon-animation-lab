@@ -9,7 +9,7 @@ const combinations = {
   collar: ['collar'],
 };
 
-export function bindSpringWardrobe(canvas, camera, mesh, solids) {
+export function bindSpringWardrobe(canvas, camera, mesh, solids, canInteract = () => true) {
   const byId = id => document.getElementById(id);
   const fieldset = byId('wardrobe-test');
   const card = byId('wardrobe');
@@ -102,7 +102,7 @@ export function bindSpringWardrobe(canvas, camera, mesh, solids) {
   canvas.setAttribute('aria-keyshortcuts', 'Enter');
   canvas.setAttribute('aria-label', '瀑布旁的三维观景场景，聚焦后可按 Enter 选择月的造型');
   canvas.addEventListener('keydown', event => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && canInteract()) {
       offer();
       if (!entry.hidden) entry.focus({ preventScroll: true });
     }
@@ -127,7 +127,7 @@ export function bindSpringWardrobe(canvas, camera, mesh, solids) {
     const hitTap = tap?.id === event.pointerId && performance.now() - tap.start < 650
       && Math.hypot(tap.x - event.clientX, tap.y - event.clientY) <= 7;
     tap = undefined;
-    if (!hitTap) return;
+    if (!hitTap || !canInteract()) return;
     const rect = canvas.getBoundingClientRect();
     cursor.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
     ray.setFromCamera(cursor, camera);
