@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Tree branching and viewing stone geometry adapted from Cloudhaven src/spring-grove.js.
-const canopyColors = [0x274576, 0x345689, 0x486faf, 0x527cb8, 0x668bc5, 0x89a8d6];
+const canopyColors = [0x274576, 0x345689, 0x486faf, 0x527cb8, 0x668bc5, 0x89a8d6, 0xdab57e];
 const CHERRY_TRUNK_RADIUS = .32;
 const CHERRY_FORK_HEIGHT = 6.05;
 const up = new THREE.Vector3(0, 1, 0);
@@ -26,7 +26,7 @@ export function batch(root, geometry, material, colors, parts) {
 
 export function groveTrees(root, random, trees) {
   const branches = [], blossoms = [], accents = [];
-  const barkColors = [0x6f7689, 0x7d8498, 0x858a9a];
+  const barkColors = [0x737280, 0x837e8b, 0x8e8995];
   const curvedBranch = (from, bend, to, width, tipWidth, tint, segments = 4) => {
     const curve = new THREE.QuadraticBezierCurve3(from, bend, to);
     const sides = 6;
@@ -60,7 +60,12 @@ export function groveTrees(root, random, trees) {
         at.y + width * (random() * .62 - .28), at.z + Math.sin(angle) * radius * 1.04];
       blossoms.push({ at: center,
         scale: [size * (i % 3 === 0 ? 1.27 : 1.10), size * (.53 + random() * .22), size * (i % 2 === 0 ? 1.03 : .87)],
-        rotation: [random() * .24, angle, random() * .4], tint: (tint + i) % canopyColors.length });
+        rotation: [random() * .24, angle, random() * .4], tint: (tint + i) % 6 });
+      if ((i + tint) % 4 === 0) {
+        const dot = size * .066;
+        accents.push({ at: [center[0] + size * .63, center[1] + size * .28, center[2] + size * .61],
+          scale: [dot, dot * .65, dot], rotation: [0, angle, 0], tint: 6 });
+      }
       for (let j = 0; j < 3; j++) {
         const tip = angle + j * 1.46;
         const fleck = size * (.25 + .045 * j);

@@ -15,8 +15,6 @@ export function createSpringCamera(camera, canvas, solids, moonBounds, onFirstMo
   orbit.rotateSpeed = .69;
   orbit.minDistance = .70;
   orbit.maxDistance = 16;
-  orbit.minAzimuthAngle = -1.68;
-  orbit.maxAzimuthAngle = 1.68;
   orbit.minPolarAngle = .075;
   orbit.maxPolarAngle = 1.80;
   orbit.zoomToCursor = true;

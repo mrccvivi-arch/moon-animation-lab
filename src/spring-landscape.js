@@ -5,10 +5,10 @@ import { springWater } from './spring-water.js';
 export const stone = { x: 1.65, y: .51, z: 1.15 };
 const fall = { x: -3.60, z: -8.61, height: 3.53 };
 const palette = {
-  grass: [0x98a9c5, 0x8fa3c2, 0xa7b7cd, 0x8399b8, 0x788dab],
+  grass: [0x9c9cb2, 0x9292aa, 0xb0adbd, 0x85889f, 0x88849b],
   leaves: [0x6384b5, 0x7f9ac2, 0x96afd3, 0x5974a1],
   rock: [0x9ba7bc, 0x7f8fa9, 0x586d8b, 0xb2bed1],
-  flowers: [0x3f69ab, 0x5684c4, 0x8eaee0, 0xf2ebdd],
+  flowers: [0x3f69ab, 0x5684c4, 0x8eaee0, 0xf2ebdd, 0xdcb982, 0xc497a5],
 };
 const pool = { x: -2.65, z: -2.48, rx: 7.3, rz: 8.9 };
 
@@ -52,8 +52,8 @@ export function createLandscape(scene) {
   const surface = groundGeometry.attributes.position;
   const groundColors = new Float32Array(surface.count * 3);
   const shade = new THREE.Color();
-  const groundDeep = new THREE.Color(0x899fbe);
-  const groundLight = new THREE.Color(0xa8b7ce);
+  const groundDeep = new THREE.Color(0x908aa3);
+  const groundLight = new THREE.Color(0xaba8b9);
   for (let i = 0; i < surface.count; i++) {
     const x = surface.getX(i);
     const z = surface.getZ(i);
@@ -74,12 +74,14 @@ export function createLandscape(scene) {
     at: [x, -.05, z], scale: [sx, sy, sz], rotation: [0, i < 5 ? i * .4 : 0, 0], tint: i + 1,
   })));
 
-  // Low, well-separated silhouettes carry the horizon around the viewing arc.
+  // The low silhouettes continue behind the original viewing arc.
   const horizon = [
     [-29,-8,13,5.7,9], [-22,-17,9,4.1,9], [-16,-25,14,7.2,11], [-5,-32,13,6.4,10],
     [9,-32,14,7.7,12], [20,-24,12,7.1,11], [28,-16,13,6.5,9], [31,-4,12,5.6,8],
     [33,9,12,4.0,12], [-31,8,12,4.1,10],
     [-16,-13,7,1.7,5], [-6,-17,9,1.9,4], [8,-16,10,2.5,5], [15,-9,6,1.2,4],
+    [-26,23,13,5.5,11], [-14,31,15,6.2,9], [2,34,13,5.3,10], [18,29,13,6.1,10], [28,21,12,4.8,11],
+    [-16,16,8,2.0,6], [-7,20,8,2.5,6], [5,22,9,1.7,6], [15,16,7,2.1,7],
   ];
   const distantHills = batch(root, shape, material, [0x819bca, 0x94abd1, 0xa2b5d7, 0x738dbb], horizon.map(([x,z,sx,sy,sz], i) => ({
     at: [x, -.42, z], scale: [sx, sy, sz], rotation: [0, i * .67, 0], tint: i,
@@ -90,8 +92,8 @@ export function createLandscape(scene) {
   const distantCrowns = [], distantTrunks = [];
   const distantSurfaces = [banks, distantHills];
   root.updateMatrixWorld(true);
-  for (let i = 0; i < 26; i++) {
-    const angle = -.54 + i * .144;
+  for (let i = 0; i < 42; i++) {
+    const angle = i < 26 ? -.54 + i * .144 : 3.26 + (i - 26) * .153;
     const distance = 16.8 + (i % 4) * 1.75;
     const x = Math.cos(angle) * distance;
     const z = -Math.sin(angle) * distance - 3.3;
@@ -105,7 +107,7 @@ export function createLandscape(scene) {
         scale: [.61, height * .35, .59], rotation: [0, angle, (j - 1) * -.27], tint: i + j });
     }
   }
-  const distantBranches = batch(root, new THREE.CylinderGeometry(.53, 1, 1, 5), material, [0x7584a1], distantTrunks);
+  const distantBranches = batch(root, new THREE.CylinderGeometry(.53, 1, 1, 5), material, [0x827e8f], distantTrunks);
   const distantGrove = batch(root, shape, material, [0x4f70a4, 0x6487ba, 0x7599c9, 0x819fca], distantCrowns);
 
   const ridge = [
@@ -187,13 +189,14 @@ export function createLandscape(scene) {
       const height = .11 + random() * .19;
       const y = Math.max(.012, groundY) + height;
       const size = .041 + random() * .05;
+      const flowerTint = i === 9 && patch % 2 === 0 ? 5 : i % 6 === 2 ? 4 : i % 3 === 0 ? 3 : (patch + i) % 3;
       stalks.push({ at: [x, y - height * .5, z], scale: [.008, height * .59, .007],
         rotation: [0, angle, 0], tint: i });
       centers.push({ at: [x, y, z], scale: [size * .48, size * .30, size * .48], rotation: [0, 0, 0], tint: i });
       for (let j = 0; j < 5; j++) {
         const ray = angle + j * Math.PI * .4;
         flowers.push({ at: [x + Math.sin(ray) * size, y, z + Math.cos(ray) * size],
-          scale: [size * .65, size * .30, size], rotation: [.28, ray, .18], tint: i % 6 === 0 ? 3 : (patch + i) % 3 });
+          scale: [size * .65, size * .30, size], rotation: [.28, ray, .18], tint: flowerTint });
       }
       if (i % 4 === 0) {
         greenery.push({ at: [x, y - height * .72, z], scale: [size * 1.05, size * .26, size * 2.38],
@@ -206,7 +209,7 @@ export function createLandscape(scene) {
   batch(root, shape, material, palette.leaves, greenery);
   batch(root, shape, material, palette.leaves, stalks);
   batch(root, shape, material, palette.flowers, flowers);
-  batch(root, shape, material, [0xdab777], centers);
+  batch(root, shape, material, [0xdcb26e], centers);
 
   const seat = new THREE.Mesh(viewingStoneGeometry(), new THREE.MeshStandardMaterial({ color: 0xa3adbf, roughness: .87 }));
   seat.position.set(stone.x, -.015, stone.z);
@@ -216,13 +219,13 @@ export function createLandscape(scene) {
 
   const trees = groveTrees(root, random, [
     { x: -8.9, z: -5.6, size: .48 },
-    { x: -10.6, z: .3, size: .47 },
-    { x: -7.3, z: -13.1, size: .49 },
-    { x: .9, z: -12.2, size: .43 },
+    { x: -15.8, z: 1.3, size: .47 },
+    { x: -8.6, z: -16.5, size: .45 },
+    { x: .2, z: -17.7, size: .39 },
     { x: 4.8, z: -7.0, size: .51 },
     { x: 6.85, z: -2.3, size: .50 },
     { x: 10.7, z: -8.2, size: .47 },
-    { x: 3.5, z: -15, size: .43 },
+    { x: 5, z: -17.6, size: .43 },
   ]);
   root.updateMatrixWorld(true);
   return {

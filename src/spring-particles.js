@@ -22,14 +22,14 @@ export function createSpringParticles(scene) {
   petal.frustumCulled = false;
   scene.add(petal);
 
-  const dustCount = 56;
+  const dustCount = 62;
   const goldGeometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(new Float32Array(dustCount * 3), 3);
   const opacity = new THREE.BufferAttribute(new Float32Array(dustCount), 1);
   goldGeometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
   goldGeometry.setAttribute('opacity', opacity.setUsage(THREE.DynamicDrawUsage));
   const gold = new THREE.Points(goldGeometry, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: new THREE.Color(0xecc37d) }, screenHeight: { value: 1 } },
+    uniforms: { tint: { value: new THREE.Color(0xf1c575) }, screenHeight: { value: 1 } },
     vertexShader: `
       attribute float opacity;
       uniform float screenHeight;
@@ -38,7 +38,7 @@ export function createSpringParticles(scene) {
         alpha = opacity;
         vec4 view = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * view;
-        gl_PointSize = clamp(.061 * screenHeight / -view.z, 1.8, 7.0);
+        gl_PointSize = clamp(.070 * screenHeight / -view.z, 2.0, 7.0);
       }`,
     fragmentShader: `
       uniform vec3 tint;
@@ -117,7 +117,7 @@ export function createSpringParticles(scene) {
           const flight = (phase + time * .027 + windTravel) % 1;
           positions.setXYZ(i, x + (flight - .5) * 4.4 + .28 * Math.sin(wave * .72),
             .36 + phase * 3.2 + .22 * Math.sin(wave), z + .34 * Math.cos(wave * .71));
-          const extra = i < 25 ? 1 : smooth(gust, (i - 25) / 35, (i - 25) / 35 + .13);
+          const extra = i < 30 ? 1 : smooth(gust, (i - 30) / 35, (i - 30) / 35 + .13);
           const airborne = smooth(flight, 0, .12) * (1 - smooth(flight, .88, 1));
           opacity.setX(i, extra * airborne * (.76 + .15 * Math.sin(wave * .47)));
         }

@@ -95,6 +95,14 @@ export function springWater(root, pool, fall, bounds) {
     float breeze = pow(.5 + .5 * sin(p.x * 5.5 + p.y * 3.1 - time * 2.0), 9.0) * wind;
     vec3 water = mix(vec3(.078, .162, .342), vec3(.245, .352, .56), edge);
     water += vec3(.62, .73, .92) * (pow(max(0.0, drift), 7.0) * .069 + foam + rings * .17 + breeze * .04);
+    float sunOffset = (p.x + 3.1 + .27 * p.y) * .67;
+    float sunTrack = exp(-sunOffset * sunOffset);
+    float flecks = pow(max(0.0, sin(p.x * 10.1 - p.y * 5.7 + time * .47)
+      * sin(p.y * 21.0 + sin(p.x * 4.0) - time * .86)), 10.0);
+    float patches = sin(p.x * 2.51 + p.y * 1.97 + sin(p.y * 1.7))
+      * cos(p.y * 2.08 - p.x * 1.13 + sin(p.x * 1.31));
+    float gold = (sunTrack * .86 + .09) * flecks * smoothstep(.02, .79, patches);
+    water = mix(water, vec3(.91, .56, .24), gold * .54);
     gl_FragColor = vec4(water + wash * .011, 1.0);
   `, false, 'uniform float wind;'));
   root.add(pond);

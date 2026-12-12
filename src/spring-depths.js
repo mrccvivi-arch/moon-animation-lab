@@ -44,10 +44,42 @@ function dispose(root) {
   for (const resource of resources) resource.dispose();
 }
 
+function createSpringSky() {
+  const geometry = new THREE.SphereGeometry(63, 24, 12);
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      zenith: { value: new THREE.Color(0xa9c6eb) },
+      horizon: { value: new THREE.Color(0xf3e9db) },
+    },
+    vertexShader: `
+      varying vec3 skyPosition;
+      void main() {
+        skyPosition = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 zenith, horizon;
+      varying vec3 skyPosition;
+      void main() {
+        vec3 direction = normalize(skyPosition);
+        float height = smoothstep(-.045, .36, direction.y);
+        vec3 daylight = mix(horizon, zenith, height);
+        float warmth = pow(max(0.0, dot(direction, normalize(vec3(-.62, .17, .65)))), 7.0);
+        gl_FragColor = vec4(mix(daylight, vec3(1.0, .90, .75), warmth * .28), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const dome = new THREE.Mesh(geometry, material);
+  dome.renderOrder = -1;
+  return dome;
+}
+
 async function start() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xdbe7f5);
-  scene.fog = new THREE.FogExp2(0xdbe7f5, .032);
+  scene.fog = new THREE.FogExp2(0xe9e1d8, .023);
+  scene.add(createSpringSky());
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.45));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -55,12 +87,12 @@ async function start() {
   stage.append(renderer.domElement);
   const camera = new THREE.PerspectiveCamera(34, 1, .035, 90);
 
-  const sky = new THREE.HemisphereLight(0xfffbf6, 0xd1d9e5, 1.49);
-  const sun = new THREE.DirectionalLight(0xfff0df, 1.91);
+  const sky = new THREE.HemisphereLight(0xfff7e9, 0xe5d8d8, 1.51);
+  const sun = new THREE.DirectionalLight(0xffe9cf, 1.98);
   sun.position.set(-3, 7, 4);
-  const fill = new THREE.DirectionalLight(0xfffbf4, .73);
-  fill.position.set(4, 1.6, 5);
-  const rim = new THREE.DirectionalLight(0xe6f1ff, .8);
+  const fill = new THREE.DirectionalLight(0xfff5e9, 1.02);
+  fill.position.set(1.0, -.55, 4.8);
+  const rim = new THREE.DirectionalLight(0xfff4e6, .69);
   rim.position.set(1, 6, -3);
   scene.add(sky, sun, fill, rim);
 
